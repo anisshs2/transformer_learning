@@ -1,0 +1,2550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attention Mechanism — Step by Step</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #1a1a2e;
+    --surface:   #16213e;
+    --surface2:  #0f3460;
+    --text:      #e0e0e0;
+    --muted:     #888;
+    --c-the:     #e74c3c;
+    --c-cat:     #e67e22;
+    --c-sat:     #2ecc71;
+    --c-on:      #3498db;
+    --c-mat:     #9b59b6;
+    --q-col:     #4fc3f7;
+    --k-col:     #a5d6a7;
+    --v-col:     #ffcc80;
+    --accent1:   #e74c3c;
+    --accent2:   #f39c12;
+    --accent3:   #2ecc71;
+    --accent4:   #3498db;
+    --accent5:   #9b59b6;
+    --accent6:   #1abc9c;
+    --accent7:   #e91e63;
+    --accent8:   #ff9800;
+    --blocked:   rgba(231,76,60,0.55);
+    --allowed:   rgba(52,152,219,0.25);
+    --transition: 0.4s cubic-bezier(.4,0,.2,1);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Header ── */
+  header {
+    width: 100%;
+    background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+    border-bottom: 1px solid #0f3460;
+    padding: 24px 40px 20px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, #4fc3f7, #a5d6a7, #ffcc80);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  /* ── Controls ── */
+  #controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 40px;
+    background: var(--surface);
+    width: 100%;
+    border-bottom: 1px solid #0f3460;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-primary {
+    background: #4fc3f7;
+    color: #0d0d1a;
+  }
+  .btn-primary:hover { background: #81d4fa; transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid #4fc3f7;
+  }
+  .btn-secondary:hover { background: #1a3a6a; transform: translateY(-1px); }
+  .btn-outline {
+    background: transparent;
+    color: #a5d6a7;
+    border: 1px solid #a5d6a7;
+  }
+  .btn-outline:hover { background: rgba(165,214,167,0.1); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+  #progress-label {
+    font-size: 0.95rem;
+    color: #4fc3f7;
+    font-weight: 600;
+    min-width: 90px;
+    text-align: center;
+  }
+
+  /* ── Progress bar ── */
+  #progress-bar-wrap {
+    width: 100%;
+    background: var(--surface);
+    padding: 0 40px 12px;
+    display: flex;
+    gap: 6px;
+  }
+  .pb-seg {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: #2a2a4a;
+    transition: background 0.4s;
+    cursor: pointer;
+  }
+  .pb-seg.active { background: #4fc3f7; }
+  .pb-seg.done   { background: #a5d6a7; }
+
+  /* ── Steps container ── */
+  #steps-wrap {
+    width: 100%;
+    max-width: 960px;
+    padding: 30px 24px 60px;
+  }
+
+  /* ── Single step card ── */
+  .step-card {
+    display: none;
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid #1e3a5f;
+    padding: 32px 36px;
+    animation: fadeIn 0.45s ease forwards;
+  }
+  .step-card.visible { display: block; }
+  .step-card.show-all { display: block !important; margin-bottom: 28px; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  .step-badge {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 0.95rem;
+    flex-shrink: 0;
+    color: #0d0d1a;
+  }
+  .step-header h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .step-desc {
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+
+  /* ── Token boxes ── */
+  .token-row {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .token-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .token-box:hover { transform: translateY(-4px); }
+  .token-label {
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 1rem;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    position: relative;
+  }
+  .token-idx {
+    position: absolute;
+    top: -8px; right: -8px;
+    background: #2a2a4a;
+    border-radius: 50%;
+    width: 18px; height: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--muted);
+    border: 1px solid #3a3a6a;
+  }
+  .token-vec {
+    width: 44px;
+    height: 10px;
+    border-radius: 5px;
+    opacity: 0.75;
+  }
+  .token-dim {
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* ── QKV section ── */
+  .qkv-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .qkv-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .qkv-block {
+    width: 100%;
+    border-radius: 8px;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #0d0d1a;
+  }
+  .arrow-down {
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1;
+  }
+  .layer-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .c-attn-box {
+    background: linear-gradient(135deg, #4fc3f7 0%, #a5d6a7 50%, #ffcc80 100%);
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0d0d1a;
+    text-align: center;
+    margin: 12px auto;
+    max-width: 280px;
+    display: block;
+  }
+
+  /* ── Head split ── */
+  .head-split-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .head-bar-full {
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+  }
+  .head-seg {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.8);
+    transition: filter 0.2s;
+    cursor: default;
+  }
+  .head-seg:hover { filter: brightness(1.3); }
+  .head-label-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .head-pill {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #0d0d1a;
+  }
+  .split-equation {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #4fc3f7;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Attention matrix ── */
+  .matrix-wrap {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .matrix-container {
+    flex: 1;
+    min-width: 280px;
+  }
+  .matrix-axis-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .matrix-table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .matrix-table th {
+    padding: 6px 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--muted);
+  }
+  .matrix-table td {
+    width: 52px; height: 46px;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: transform 0.15s, filter 0.15s;
+    position: relative;
+  }
+  .matrix-table td:hover { transform: scale(1.12); filter: brightness(1.25); z-index: 2; }
+  .cell-blocked {
+    background: var(--blocked) !important;
+    color: rgba(231,76,60,0.9) !important;
+  }
+  .cell-allowed { }
+  .matrix-side-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    font-size: 0.72rem;
+    color: var(--muted);
+    padding-right: 8px;
+    align-self: center;
+  }
+  .matrix-row-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+  /* highlight rows/cols */
+  .row-hl td  { filter: brightness(1.15); outline: 1px solid rgba(79,195,247,0.4); }
+  .col-hl     { outline: 1px solid rgba(79,195,247,0.4); filter: brightness(1.15); }
+
+  /* ── Tooltip ── */
+  .tooltip {
+    position: fixed;
+    background: #0f3460;
+    border: 1px solid #4fc3f7;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #e0e0e0;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  .tooltip.show { opacity: 1; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .legend-swatch {
+    width: 16px; height: 16px;
+    border-radius: 4px;
+  }
+
+  /* ── Softmax bar ── */
+  .softmax-section {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .softmax-bar-chart {
+    flex: 1;
+    min-width: 200px;
+  }
+  .softmax-bar-chart h3 {
+    font-size: 0.82rem;
+    color: #4fc3f7;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .bar-token {
+    width: 38px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .bar-track {
+    flex: 1;
+    height: 22px;
+    background: #2a2a4a;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.7s cubic-bezier(.4,0,.2,1);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 7px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #0d0d1a;
+    min-width: 28px;
+  }
+  .bar-pct {
+    width: 42px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ── Weighted sum ── */
+  .wsum-equation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    line-height: 1.8;
+  }
+  .wsum-eq-label {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #a5d6a7;
+    margin-bottom: 12px;
+    display: block;
+  }
+  .wsum-term {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  .wsum-coeff {
+    font-weight: 700;
+    color: #ffcc80;
+    font-size: 0.9rem;
+  }
+  .wsum-times { color: var(--muted); }
+  .wsum-vec {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: #fff;
+  }
+  .wsum-plus { font-size: 1.1rem; color: var(--muted); font-weight: 700; }
+  .wsum-equals { font-size: 1.2rem; color: #4fc3f7; font-weight: 700; }
+  .wsum-result {
+    background: rgba(79,195,247,0.15);
+    border: 1px solid #4fc3f7;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    color: #4fc3f7;
+    font-size: 0.85rem;
+  }
+  .wsum-visual {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wsum-vis-term {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .wsum-vis-bar {
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.85);
+  }
+  .wsum-vis-coeff {
+    font-size: 0.72rem;
+    color: #ffcc80;
+    font-weight: 700;
+  }
+
+  /* ── Multi-head reassembly ── */
+  .mh-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .mh-heads-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .mh-head-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .mh-head-bar {
+    width: 48px;
+    height: 52px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.8);
+    cursor: default;
+    transition: transform 0.2s, filter 0.2s;
+  }
+  .mh-head-bar:hover { transform: scaleY(1.1); filter: brightness(1.3); }
+  .mh-head-label { font-size: 0.65rem; color: var(--muted); }
+  .mh-arrow { font-size: 1.5rem; color: var(--muted); }
+  .mh-concat-bar {
+    width: 100%;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+    margin: 4px 0;
+  }
+  .mh-concat-seg {
+    flex: 1;
+    transition: filter 0.2s;
+    cursor: default;
+  }
+  .mh-concat-seg:hover { filter: brightness(1.3); }
+  .mh-proj-box {
+    background: linear-gradient(135deg, #4fc3f7, #9b59b6);
+    border-radius: 10px;
+    padding: 10px 28px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: #0d0d1a;
+    text-align: center;
+    margin-top: 4px;
+  }
+  .mh-dim-label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ── Info callout ── */
+  .callout {
+    background: rgba(79,195,247,0.08);
+    border-left: 3px solid #4fc3f7;
+    border-radius: 0 8px 8px 0;
+    padding: 12px 16px;
+    font-size: 0.82rem;
+    color: var(--text);
+    line-height: 1.6;
+    margin-top: 16px;
+  }
+  .callout code {
+    background: rgba(255,255,255,0.08);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: "SF Mono", "Fira Mono", monospace;
+    font-size: 0.8rem;
+    color: #a5d6a7;
+  }
+
+  /* ── Show-all mode spacer ── */
+  #show-all-note {
+    display: none;
+    color: #4fc3f7;
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 10px;
+  }
+  #show-all-note.visible { display: block; }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    header { padding: 18px 16px 14px; }
+    header h1 { font-size: 1.4rem; }
+    .step-card { padding: 20px 16px; }
+    #controls { padding: 14px 16px; gap: 10px; }
+    #progress-bar-wrap { padding: 0 16px 10px; }
+    #steps-wrap { padding: 20px 10px 50px; }
+    .matrix-table td { width: 36px; height: 36px; font-size: 0.62rem; }
+    .matrix-table th { font-size: 0.62rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Attention Mechanism — Step by Step</h1>
+  <p>Sentence: &nbsp;<strong style="color:#e0e0e0;">"The cat sat on mat"</strong> &nbsp;·&nbsp; nanoGPT config: 768-dim, 12 heads</p>
+</header>
+
+<div id="controls">
+  <button class="btn btn-secondary" id="btn-prev" onclick="prevStep()">← Prev</button>
+  <span id="progress-label">Step 1 of 8</span>
+  <button class="btn btn-primary"   id="btn-next" onclick="nextStep()">Next →</button>
+  <button class="btn btn-outline"   id="btn-all"  onclick="toggleAll()">Show All Steps</button>
+</div>
+
+<div id="progress-bar-wrap">
+  <div class="pb-seg" id="pb0" onclick="goToStep(0)"></div>
+  <div class="pb-seg" id="pb1" onclick="goToStep(1)"></div>
+  <div class="pb-seg" id="pb2" onclick="goToStep(2)"></div>
+  <div class="pb-seg" id="pb3" onclick="goToStep(3)"></div>
+  <div class="pb-seg" id="pb4" onclick="goToStep(4)"></div>
+  <div class="pb-seg" id="pb5" onclick="goToStep(5)"></div>
+  <div class="pb-seg" id="pb6" onclick="goToStep(6)"></div>
+  <div class="pb-seg" id="pb7" onclick="goToStep(7)"></div>
+  <div class="pb-seg" id="pb8" onclick="goToStep(8)"></div>
+  <div class="pb-seg" id="pb9"  onclick="goToStep(9)"></div>
+  <div class="pb-seg" id="pb10" onclick="goToStep(10)"></div>
+  <div class="pb-seg" id="pb11" onclick="goToStep(11)"></div>
+  <div class="pb-seg" id="pb12" onclick="goToStep(12)"></div>
+</div>
+
+<div id="show-all-note">Showing all 13 steps — scroll down to explore each one.</div>
+
+<div id="steps-wrap">
+
+  <!-- STEP 1 -->
+  <div class="step-card" id="step-0">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent1);">1</div>
+      <div>
+        <h2 style="color:var(--accent1);">Input Tokens</h2>
+        <div class="step-desc">Tokenize the sentence. Each token maps to a learned embedding vector of dimension 768.</div>
+      </div>
+    </div>
+
+    <div class="token-row" id="s1-tokens"></div>
+
+    <div class="callout">
+      Each word is looked up in a token embedding table <code>wte</code> (shape 50257×768) and added to a positional embedding <code>wpe</code> (shape 1024×768).<br>
+      Result: a matrix <strong>X</strong> of shape <code>[5, 768]</code> — one 768-dim row per token.
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step-card" id="step-1">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent2);">2</div>
+      <div>
+        <h2 style="color:var(--accent2);">QKV Projection  (c_attn)</h2>
+        <div class="step-desc">A single linear layer projects each 768-dim token vector into three separate vectors: Query, Key, Value.</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;">
+      <span class="c-attn-box">c_attn  ·  Linear(768 → 2304)  =  Q · K · V  concatenated</span>
+    </div>
+
+    <div class="layer-label">Then split into Q [5×768], K [5×768], V [5×768]  (each later subdivided across 12 heads → 64 dims/head)</div>
+
+    <div class="qkv-grid" id="s2-qkv"></div>
+
+    <div class="legend" style="margin-top:18px;">
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--q-col);"></div> Q — Query (what am I looking for?)</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--k-col);"></div> K — Key (what do I contain?)</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:var(--v-col);"></div> V — Value (what do I pass on?)</div>
+    </div>
+
+    <div class="callout">
+      In code: <code>q, k, v = self.c_attn(x).split(self.n_embd, dim=2)</code><br>
+      Shape of each: <code>[batch, 5, 768]</code>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step-card" id="step-2">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent3);">3</div>
+      <div>
+        <h2 style="color:var(--accent3);">Split into Heads</h2>
+        <div class="step-desc">Each Q, K, V vector (768 dims) is split across 12 attention heads — each head operates on 64 dims independently.</div>
+      </div>
+    </div>
+
+    <div class="head-split-wrap">
+      <div class="split-equation">768 dims  ÷  12 heads  =  64 dims / head</div>
+      <div style="width:100%;">
+        <div class="layer-label" style="text-align:left; margin-bottom:8px;">Q vector for token "sat" (768 dims split across 12 heads):</div>
+        <div class="head-bar-full" id="s3-headbar-q"></div>
+      </div>
+      <div style="width:100%;">
+        <div class="layer-label" style="text-align:left; margin-bottom:8px;">K vector for token "sat":</div>
+        <div class="head-bar-full" id="s3-headbar-k"></div>
+      </div>
+      <div style="width:100%;">
+        <div class="layer-label" style="text-align:left; margin-bottom:8px;">V vector for token "sat":</div>
+        <div class="head-bar-full" id="s3-headbar-v"></div>
+      </div>
+      <div class="head-label-row" id="s3-head-labels"></div>
+    </div>
+
+    <div class="callout">
+      In code: <code>k = k.view(B, T, nh, hs).transpose(1, 2)</code> → shape <code>[B, 12, 5, 64]</code><br>
+      All 12 heads run in parallel using batched matrix multiplication.
+    </div>
+  </div>
+
+  <!-- STEP 3b: TRANSITION — from per-token QKV to full matrix -->
+  <div class="step-card" id="step-3">
+    <div class="step-header">
+      <div class="step-badge" style="background:#e91e8c;">3.5</div>
+      <div>
+        <h2 style="color:#e91e8c;">From One Token to All Tokens — Building the Score Matrix</h2>
+        <div class="step-desc">Step 3 showed Q/K/V for "sat" only. But every token does the same thing. Here is how all 5 tokens combine to produce the full 5×5 score matrix.</div>
+      </div>
+    </div>
+
+    <!-- All tokens QKV grid -->
+    <div style="margin-bottom:18px;">
+      <div class="layer-label" style="font-size:0.85rem; color:#e0e0e0; margin-bottom:10px;">
+        Every token independently produces its own Q, K, V vectors (same linear layer, same weights):
+      </div>
+      <div id="s3b-all-qkv" style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px;"></div>
+    </div>
+
+    <!-- Arrow + explanation -->
+    <div style="text-align:center; font-size:1.6rem; color:#888; margin:6px 0;">↓</div>
+    <div class="callout" style="margin-bottom:18px; border-left-color:#e91e8c;">
+      <strong style="color:#e91e8c;">What happens next (inside one head):</strong><br><br>
+      Stack all 5 Q vectors → a <strong>Q matrix</strong> of shape <code>[5, 64]</code><br>
+      Stack all 5 K vectors → a <strong>K matrix</strong> of shape <code>[5, 64]</code><br><br>
+      Then compute: <code>scores = Q_matrix @ K_matrix.T</code> → shape <code>[5, 5]</code><br><br>
+      Entry <code>scores[i][j]</code> = dot product of Q<sub>i</sub> and K<sub>j</sub> = <em>"how much should token i attend to token j?"</em>
+    </div>
+
+    <!-- Visual: Q × K^T = score matrix -->
+    <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; justify-content:center;">
+
+      <!-- Q matrix -->
+      <div style="text-align:center;">
+        <div style="font-size:0.75rem; color:#4fc3f7; margin-bottom:6px; font-weight:700;">Q matrix [5 × 64]</div>
+        <div id="s3b-q-stack" style="display:flex; flex-direction:column; gap:4px;"></div>
+        <div style="font-size:0.7rem; color:#888; margin-top:4px;">one row per token</div>
+      </div>
+
+      <!-- multiply sign -->
+      <div style="font-size:2rem; color:#888; font-weight:300;">×</div>
+
+      <!-- K^T matrix -->
+      <div style="text-align:center;">
+        <div style="font-size:0.75rem; color:#a5d6a7; margin-bottom:6px; font-weight:700;">Kᵀ matrix [64 × 5]</div>
+        <div id="s3b-k-stack" style="display:flex; flex-direction:row; gap:4px; align-items:flex-end;"></div>
+        <div style="font-size:0.7rem; color:#888; margin-top:4px;">one column per token</div>
+      </div>
+
+      <!-- equals sign -->
+      <div style="font-size:2rem; color:#888; font-weight:300;">=</div>
+
+      <!-- Score matrix result -->
+      <div style="text-align:center;">
+        <div style="font-size:0.75rem; color:#ffcc80; margin-bottom:6px; font-weight:700;">Score matrix [5 × 5]</div>
+        <div id="s3b-score-mini" style="display:grid; grid-template-columns:repeat(5,32px); gap:2px;"></div>
+        <div style="font-size:0.7rem; color:#888; margin-top:4px;">one cell = one dot product</div>
+      </div>
+    </div>
+
+    <!-- Per-cell explanation -->
+    <div style="margin-top:20px;">
+      <div class="layer-label" style="font-size:0.85rem; color:#e0e0e0; margin-bottom:10px;">What each cell in the score matrix means:</div>
+      <div id="s3b-cell-explain" style="display:grid; grid-template-columns:repeat(5,1fr); gap:6px;"></div>
+    </div>
+
+    <div class="callout" style="margin-top:18px; border-left-color:#e91e8c;">
+      <strong style="color:#e91e8c;">Key insight:</strong> This is just ONE matrix multiply — <code>Q @ K.T</code> — but it simultaneously computes <em>all 25 pairwise attention scores</em> for all 5 tokens at once. That is why transformers are fast on GPUs.<br><br>
+      After this we scale by <code>1/√64 = 0.125</code> to prevent the dot products from getting too large → this is what Step 4 shows.
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step-card" id="step-4">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent4);">4</div>
+      <div>
+        <h2 style="color:var(--accent4);">Attention Scores  (Q × Kᵀ)</h2>
+        <div class="step-desc">Each query dot-products with every key. High score = strong relevance. Click a cell to highlight its row and column.</div>
+      </div>
+    </div>
+
+    <div class="matrix-wrap">
+      <div style="display:flex; align-items:center;">
+        <div class="matrix-side-label">Query token →</div>
+        <div class="matrix-container">
+          <div class="matrix-axis-label">← Key token →</div>
+          <table class="matrix-table" id="s4-matrix"></table>
+        </div>
+      </div>
+      <div style="flex:1; min-width:200px;">
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:10px; line-height:1.6;">
+          <strong style="color:#4fc3f7;">Raw (pre-mask) scores</strong><br>
+          Higher = more attention will flow after softmax.<br><br>
+          Note: diagonal is high (tokens attend to themselves) and nearby tokens also have elevated scores.
+        </div>
+        <div class="callout" style="margin-top:0;">
+          In code:<br>
+          <code>att = (q @ k.transpose(-2,-1)) * (1/math.sqrt(k.size(-1)))</code><br><br>
+          Scaled by <strong>1/√64 = 0.125</strong> to prevent vanishing gradients from large dot products.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5 -->
+  <div class="step-card" id="step-5">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent5);">5</div>
+      <div>
+        <h2 style="color:var(--accent5);">Causal Mask — Blocking the Future</h2>
+        <div class="step-desc">GPT generates text one token at a time. It must never "see" a future token while predicting it. The causal mask enforces this by setting future scores to −∞ before softmax.</div>
+      </div>
+    </div>
+
+    <!-- Why we need this -->
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+        <strong style="color:#9b59b6;">Why is this needed?</strong><br><br>
+        During <strong>training</strong>, we feed the full sentence at once for efficiency.<br><br>
+        But we're training GPT to <em>predict the next token</em>. If "sat" can see "on" and "mat" while being trained, it's cheating — it already knows the answer.<br><br>
+        The causal mask makes training honest: every token can only use the information it would actually have at generation time.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+        <strong style="color:#9b59b6;">How −∞ works</strong><br><br>
+        We set blocked cells to <code>float('-inf')</code> before softmax.<br><br>
+        Because <code>e^(−∞) = 0</code>, those positions get exactly 0% attention weight after softmax.<br><br>
+        It's as if those tokens don't exist for the current query.<br><br>
+        This is much cleaner than trying to zero them out manually — softmax handles it automatically.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+        <strong style="color:#9b59b6;">The mask shape</strong><br><br>
+        The mask is a lower-triangular matrix of ones and zeros:<br><br>
+        <code style="font-size:0.72rem; line-height:1.8;">
+          1 0 0 0 0 &nbsp;← "The" sees only itself<br>
+          1 1 0 0 0 &nbsp;← "cat" sees The, cat<br>
+          1 1 1 0 0 &nbsp;← "sat" sees The, cat, sat<br>
+          1 1 1 1 0 &nbsp;← "on" sees first 4<br>
+          1 1 1 1 1 &nbsp;← "mat" sees all 5<br>
+        </code><br>
+        Where 0 → set to −∞. Created once with <code>torch.tril()</code> and reused every forward pass.
+      </div>
+    </div>
+
+    <div class="matrix-wrap">
+      <div style="display:flex; align-items:center;">
+        <div class="matrix-side-label">Query token →</div>
+        <div class="matrix-container">
+          <div class="matrix-axis-label">← Key token →</div>
+          <table class="matrix-table" id="s5-matrix"></table>
+        </div>
+      </div>
+      <div style="flex:1; min-width:200px;">
+        <div class="legend" style="margin-bottom:14px;">
+          <div class="legend-item"><div class="legend-swatch" style="background:var(--blocked); border:1px solid rgba(231,76,60,0.6);"></div> Blocked → set to −∞ → becomes 0% after softmax</div>
+          <div class="legend-item"><div class="legend-swatch" style="background:rgba(52,152,219,0.35); border:1px solid rgba(52,152,219,0.5);"></div> Allowed → keeps its score → competes in softmax</div>
+        </div>
+        <div style="font-size:0.82rem; color:var(--muted); line-height:1.8;">
+          <strong style="color:#9b59b6;">"The"</strong> (row 0): sees only itself — 1 allowed cell<br>
+          <strong style="color:#e67e22;">"cat"</strong> (row 1): sees "The", "cat" — 2 allowed cells<br>
+          <strong style="color:#2ecc71;">"sat"</strong> (row 2): sees "The", "cat", "sat" — 3 allowed cells<br>
+          <strong style="color:#3498db;">"on"</strong> (row 3): sees first 4 tokens — 4 allowed cells<br>
+          <strong style="color:#9b59b6;">"mat"</strong> (row 4): sees all 5 tokens — 5 allowed cells
+        </div>
+        <div class="callout" style="margin-top:10px;">
+          In code:<br>
+          <code>att = att.masked_fill(self.bias[:,:,:T,:T] == 0, float('-inf'))</code><br><br>
+          <code>self.bias</code> is registered as a buffer (not a learnable parameter):<br>
+          <code>self.register_buffer('bias', torch.tril(torch.ones(T, T)).view(1,1,T,T))</code><br><br>
+          The <code>view(1,1,T,T)</code> makes it broadcast across the batch and head dimensions automatically.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 6 -->
+  <div class="step-card" id="step-6">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent6);">6</div>
+      <div>
+        <h2 style="color:var(--accent6);">Softmax → Attention Weights</h2>
+        <div class="step-desc">Softmax squashes all scores in a row into probabilities that sum to exactly 1.0. The −∞ masked cells become 0. Each token now knows exactly "how much to borrow" from every other token.</div>
+      </div>
+    </div>
+
+    <!-- What softmax actually does -->
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#1abc9c; margin:0;">
+        <strong style="color:#1abc9c;">Why softmax?</strong><br><br>
+        After Step 4 we have raw scores like <code>[0.20, 0.70, 0.85, −∞, −∞]</code> for "sat".<br><br>
+        These are just numbers — they don't tell us <em>how much</em> of each token to mix in.<br><br>
+        Softmax converts them into a probability distribution:<br>
+        &nbsp;&nbsp;<code>e^0.20 / (e^0.20 + e^0.70 + e^0.85)</code> = 15%<br>
+        &nbsp;&nbsp;<code>e^0.70 / (...)</code> = 70%<br>
+        &nbsp;&nbsp;<code>e^0.85 / (...)</code> = 15%<br>
+        &nbsp;&nbsp;<code>e^−∞ = 0</code> → 0% for future tokens<br><br>
+        Now they sum to 100% and we can use them as mixing weights.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#1abc9c; margin:0;">
+        <strong style="color:#1abc9c;">Why does high score → high %?</strong><br><br>
+        Softmax uses the exponential function <code>e^x</code>.<br><br>
+        Because exponentials grow very fast, a small difference in score creates a big difference in probability.<br><br>
+        Score 0.85 vs 0.70 → after softmax the 0.85 gets <em>much</em> more weight.<br><br>
+        This is called <strong>"winner-takes-more"</strong> — the most relevant token gets amplified, the less relevant ones get suppressed.<br><br>
+        Temperature (at generation time) controls exactly this sharpness.
+      </div>
+    </div>
+
+    <div class="softmax-section">
+      <div class="softmax-bar-chart">
+        <h3>Attention distribution for "sat" (row 2)</h3>
+        <div id="s6-bars"></div>
+        <div style="font-size:0.75rem; color:var(--muted); margin-top:8px; line-height:1.6;">
+          Sum = 100%&nbsp;·&nbsp;"cat" gets 70% — "sat" is a <em>verb</em>, so it strongly attends to its <em>subject</em> "cat".<br>
+          "The" and "sat" itself share the remaining 30%. "on" and "mat" get 0% (masked out).
+        </div>
+      </div>
+      <div style="flex:1; min-width:220px;">
+        <div class="matrix-axis-label" style="text-align:left; margin-bottom:8px;">Full attention weight matrix (all tokens, %):</div>
+        <table class="matrix-table" id="s6-matrix"></table>
+        <div style="font-size:0.75rem; color:var(--muted); margin-top:8px; line-height:1.6;">
+          Notice: each row sums to 100%.<br>
+          "The" (row 0) can only see itself → 100% self-attention.<br>
+          "mat" (row 4) can see all 5 tokens and spreads its attention across them.
+        </div>
+        <div class="callout" style="margin-top:12px;">
+          In code:<br>
+          <code>att = F.softmax(att, dim=-1)</code><br><br>
+          <code>dim=-1</code> means softmax over the last axis — i.e. across the key tokens for each query row.<br><br>
+          After optional dropout: <code>att = self.attn_dropout(att)</code><br>
+          (randomly zeros some weights during training to prevent over-reliance on specific tokens)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 7 -->
+  <div class="step-card" id="step-7">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent7);">7</div>
+      <div>
+        <h2 style="color:var(--accent7);">Weighted Sum of Values — Gathering Context</h2>
+        <div class="step-desc">Now we use the attention weights from Step 6 to mix together the Value vectors. Each token's output is a blend of all allowed Values, weighted by how much attention it paid to each one.</div>
+      </div>
+    </div>
+
+    <!-- Intuition block -->
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:18px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#e91e63; margin:0;">
+        <strong style="color:#e91e63;">What is actually happening here?</strong><br><br>
+        Each token's <strong>Value vector</strong> contains that token's "information to share".<br><br>
+        The <strong>attention weights</strong> (from softmax) say: "take 70% of cat's info, 15% of The's info, 15% of my own info".<br><br>
+        The output for "sat" is literally a <em>weighted average</em> of those Value vectors.<br><br>
+        Result: "sat" now knows it is related to "cat" — its vector has been <em>updated with context</em>.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#e91e63; margin:0;">
+        <strong style="color:#e91e63;">Before vs After attention</strong><br><br>
+        <strong>Before:</strong> "sat" is just a 64-dim vector that only knows about itself — the word "sat".<br><br>
+        <strong>After:</strong> "sat" is a 64-dim vector that has borrowed information from "cat" (70%) — it now "knows" it's the action being performed by the cat.<br><br>
+        This is how transformers build contextual understanding. The same word "sat" in "the king sat" would attend to "king" instead — completely different output vector for the same word.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#e91e63; margin:0;">
+        <strong style="color:#e91e63;">Why is this useful?</strong><br><br>
+        In the sentence <em>"The cat sat on the mat"</em>:<br>
+        — "sat" borrows from "cat" → knows its subject<br>
+        — "on" borrows from "sat" → knows the action<br>
+        — "mat" borrows from "on", "sat", "cat" → knows full context<br><br>
+        Each layer of the transformer refines this further. By layer 12, every token has a rich understanding of its role in the entire sentence — and this is what gets fed to the final prediction head.
+      </div>
+    </div>
+
+    <span class="wsum-eq-label">Output for "sat"  =  Σ  attention_weight(sat→token) × V(token)</span>
+
+    <div class="wsum-equation" id="s7-equation"></div>
+
+    <div class="wsum-visual" id="s7-visual"></div>
+
+    <!-- Step by step breakdown -->
+    <div style="margin-top:18px; margin-bottom:14px;">
+      <div style="font-size:0.85rem; color:#e0e0e0; font-weight:600; margin-bottom:10px;">Step-by-step breakdown for token "sat":</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; flex-wrap:wrap;">
+        <div style="background:rgba(231,76,60,0.1); border:1px solid rgba(231,76,60,0.3); border-radius:8px; padding:10px; font-size:0.76rem; line-height:1.6;">
+          <div style="color:#e74c3c; font-weight:700; margin-bottom:4px;">① Take each Value vector</div>
+          V("The") = 64 numbers representing "The"<br>
+          V("cat") = 64 numbers representing "cat"<br>
+          V("sat") = 64 numbers representing "sat"<br>
+          <span style="color:#888;">(V("on"), V("mat") ignored — 0% weight)</span>
+        </div>
+        <div style="background:rgba(52,152,219,0.1); border:1px solid rgba(52,152,219,0.3); border-radius:8px; padding:10px; font-size:0.76rem; line-height:1.6;">
+          <div style="color:#4fc3f7; font-weight:700; margin-bottom:4px;">② Scale each by its weight</div>
+          0.15 × V("The") = scaled version<br>
+          0.70 × V("cat") = scaled version (biggest contribution)<br>
+          0.15 × V("sat") = scaled version<br>
+          <span style="color:#888;">Multiplying shrinks each vector proportionally</span>
+        </div>
+        <div style="background:rgba(46,204,113,0.1); border:1px solid rgba(46,204,113,0.3); border-radius:8px; padding:10px; font-size:0.76rem; line-height:1.6;">
+          <div style="color:#2ecc71; font-weight:700; margin-bottom:4px;">③ Sum them all up</div>
+          output = 0.15×V("The")<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ 0.70×V("cat")<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ 0.15×V("sat")<br>
+          Result: 64-dim context-enriched vector for "sat"
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:8px;">
+      In code: <code>y = att @ v</code> &nbsp;—&nbsp; a single batched matrix multiply<br>
+      Shape: <code>[B, nh, T, T] @ [B, nh, T, 64]</code> → <code>[B, nh, T, 64]</code><br><br>
+      This one line simultaneously computes the weighted sum for <em>all tokens</em> and <em>all heads</em> in the batch in parallel.<br><br>
+      "sat" now carries information from "The" and "cat" — its context is encoded in its output vector. This output goes to Step 8 (multi-head reassembly) and eventually feeds the MLP.
+    </div>
+  </div>
+
+  <!-- STEP 8 -->
+  <div class="step-card" id="step-8">
+    <div class="step-header">
+      <div class="step-badge" style="background:var(--accent8);">8</div>
+      <div>
+        <h2 style="color:var(--accent8);">Multi-Head Reassembly  (c_proj)</h2>
+        <div class="step-desc">The 12 head outputs (each 64-dim) are concatenated back into 768 dims, then projected through c_proj.</div>
+      </div>
+    </div>
+
+    <div class="mh-wrap">
+      <div style="font-size:0.82rem; color:var(--muted);">12 independent head outputs for token "sat":</div>
+      <div class="mh-heads-row" id="s8-heads"></div>
+      <div class="mh-arrow">↓  concatenate  ↓</div>
+      <div style="width:100%;">
+        <div class="mh-dim-label" style="margin-bottom:5px;">Concatenated: 768 dims (12 × 64)</div>
+        <div class="mh-concat-bar" id="s8-concat"></div>
+      </div>
+      <div class="mh-arrow">↓  c_proj  Linear(768→768)  ↓</div>
+      <div class="mh-proj-box">c_proj output — 768-dim context vector for "sat"</div>
+      <div style="font-size:0.78rem; color:var(--muted); text-align:center;">
+        + residual connection → LayerNorm → MLP → LayerNorm → next layer
+      </div>
+    </div>
+
+    <div class="callout">
+      In code:<br>
+      <code>y = y.transpose(1,2).contiguous().view(B, T, C)</code> → reshape 12×64 back to 768<br>
+      <code>y = self.resid_dropout(self.c_proj(y))</code> → final linear projection + dropout<br><br>
+      This output is then <strong>added back to the residual stream</strong>: <code>x = x + attn(ln1(x))</code>
+    </div>
+  </div>
+
+</div><!-- /steps-wrap -->
+
+  <!-- STEP 9: Residual + LayerNorm -->
+  <div class="step-card" id="step-9">
+    <div class="step-header">
+      <div class="step-badge" style="background:#00bcd4;">9</div>
+      <div>
+        <h2 style="color:#00bcd4;">Residual Connection + LayerNorm</h2>
+        <div class="step-desc">Before the MLP sees anything, two things happen: the attention output is added back to the original input (residual), then LayerNorm stabilises the scale. This is the "highway" that lets gradients flow all the way back through 12 layers.</div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:20px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#00bcd4; margin:0;">
+        <strong style="color:#00bcd4;">What is a residual connection?</strong><br><br>
+        Instead of replacing "sat"'s vector with the attention output, we <em>add</em> them together:<br><br>
+        <code>x = x + attention_output(x)</code><br><br>
+        Think of it as: "keep everything you knew before, and <em>add</em> what attention learned on top".<br><br>
+        This is called a <strong>skip connection</strong> or <strong>residual stream</strong>. The original information is always preserved — attention only adds deltas.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#00bcd4; margin:0;">
+        <strong style="color:#00bcd4;">Why does this matter for training?</strong><br><br>
+        Without residuals, gradients must flow through every layer during backprop. With 12 layers, they shrink to near-zero (vanishing gradient) or explode.<br><br>
+        With residuals, gradients have a <strong>direct shortcut path</strong> back to early layers — they don't have to pass through all the weight matrices.<br><br>
+        This is what makes deep networks (GPT has 12–96 layers) trainable at all.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#00bcd4; margin:0;">
+        <strong style="color:#00bcd4;">What does LayerNorm do?</strong><br><br>
+        After adding the residual, the 768 values might have drifted in scale — some very large, some tiny.<br><br>
+        LayerNorm re-centers and re-scales them:<br>
+        <code>mean = average of 768 values</code><br>
+        <code>std  = std dev of 768 values</code><br>
+        <code>out  = (x − mean) / std</code><br>
+        Then applies learned scale (γ) and shift (β).<br><br>
+        Result: every token's vector is always in a stable, consistent range before entering the MLP.
+      </div>
+    </div>
+
+    <!-- Visual flow diagram -->
+    <div style="display:flex; flex-direction:column; align-items:center; gap:6px; margin:10px 0 20px;">
+      <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap; justify-content:center;">
+        <!-- Input x -->
+        <div style="text-align:center;">
+          <div style="background:#2ecc71; padding:10px 20px; border-radius:10px; font-weight:700; color:#0d0d1a; font-size:0.9rem;">x (original "sat")</div>
+          <div style="font-size:0.72rem; color:#888; margin-top:4px;">768-dim vector</div>
+        </div>
+        <!-- plus sign -->
+        <div style="font-size:2rem; color:#888; font-weight:300; line-height:1;">+</div>
+        <!-- attn output -->
+        <div style="text-align:center;">
+          <div style="background:#ff9800; padding:10px 20px; border-radius:10px; font-weight:700; color:#0d0d1a; font-size:0.9rem;">attn(ln1(x))</div>
+          <div style="font-size:0.72rem; color:#888; margin-top:4px;">attention output from Steps 1–8</div>
+        </div>
+        <div style="font-size:2rem; color:#888; font-weight:300; line-height:1;">→</div>
+        <!-- residual sum -->
+        <div style="text-align:center;">
+          <div style="background:linear-gradient(135deg,#2ecc71,#ff9800); padding:10px 20px; border-radius:10px; font-weight:700; color:#0d0d1a; font-size:0.9rem;">x + attn(ln1(x))</div>
+          <div style="font-size:0.72rem; color:#888; margin-top:4px;">residual sum — still 768-dim</div>
+        </div>
+        <div style="font-size:2rem; color:#888; font-weight:300; line-height:1;">→</div>
+        <!-- LayerNorm -->
+        <div style="text-align:center;">
+          <div style="background:#00bcd4; padding:10px 20px; border-radius:10px; font-weight:700; color:#0d0d1a; font-size:0.9rem;">LayerNorm (ln2)</div>
+          <div style="font-size:0.72rem; color:#888; margin-top:4px;">normalise to stable scale</div>
+        </div>
+        <div style="font-size:2rem; color:#888; font-weight:300; line-height:1;">→</div>
+        <!-- MLP input -->
+        <div style="text-align:center;">
+          <div style="background:#e91e63; padding:10px 20px; border-radius:10px; font-weight:700; color:#fff; font-size:0.9rem;">MLP input</div>
+          <div style="font-size:0.72rem; color:#888; margin-top:4px;">ready for Step 10</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Before / After LayerNorm illustration -->
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;">
+      <div style="flex:1; min-width:200px; background:rgba(255,255,255,0.04); border:1px solid #2a2a4a; border-radius:10px; padding:14px;">
+        <div style="font-size:0.78rem; color:#e74c3c; font-weight:700; margin-bottom:8px;">Before LayerNorm (unstable)</div>
+        <div style="display:flex; align-items:flex-end; gap:3px; height:60px;">
+          <div style="width:14px; background:#e74c3c; height:55px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:8px;  border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:40px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:3px;  border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:30px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:50px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:12px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#e74c3c; height:45px; border-radius:3px 3px 0 0;"></div>
+        </div>
+        <div style="font-size:0.68rem; color:#888; margin-top:6px;">values wildly different scales</div>
+      </div>
+      <div style="display:flex; align-items:center; font-size:1.6rem; color:#888;">→</div>
+      <div style="flex:1; min-width:200px; background:rgba(255,255,255,0.04); border:1px solid #2a2a4a; border-radius:10px; padding:14px;">
+        <div style="font-size:0.78rem; color:#00bcd4; font-weight:700; margin-bottom:8px;">After LayerNorm (stable)</div>
+        <div style="display:flex; align-items:flex-end; gap:3px; height:60px;">
+          <div style="width:14px; background:#00bcd4; height:45px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:28px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:38px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:22px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:34px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:42px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:26px; border-radius:3px 3px 0 0;"></div>
+          <div style="width:14px; background:#00bcd4; height:36px; border-radius:3px 3px 0 0;"></div>
+        </div>
+        <div style="font-size:0.68rem; color:#888; margin-top:6px;">normalised — mean≈0, std≈1</div>
+      </div>
+    </div>
+
+    <div class="callout" style="border-left-color:#00bcd4;">
+      In code (inside the <code>Block.forward()</code> method):<br><br>
+      <code>x = x + self.attn(self.ln1(x))</code> &nbsp;← attention sub-layer with residual<br>
+      <code>x = x + self.mlp(self.ln2(x))</code> &nbsp;&nbsp;← MLP sub-layer with residual (Step 10 uses this x)<br><br>
+      Note: GPT-2 uses <strong>pre-norm</strong> — LayerNorm is applied <em>before</em> each sub-layer (ln1 before attn, ln2 before MLP), not after. This is more stable than the original "post-norm" Transformer paper.
+    </div>
+  </div>
+
+  <!-- STEP 10: MLP internals -->
+  <div class="step-card" id="step-10">
+    <div class="step-header">
+      <div class="step-badge" style="background:#8bc34a;">10</div>
+      <div>
+        <h2 style="color:#8bc34a;">MLP — Think and Transform</h2>
+        <div class="step-desc">Attention decided <em>which tokens to look at</em>. The MLP now takes each token's enriched vector and processes it independently — expanding to 4× the size, applying GELU, then squeezing back. This is where the model "thinks".</div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:20px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#8bc34a; margin:0;">
+        <strong style="color:#8bc34a;">Attention vs MLP — what's the difference?</strong><br><br>
+        <strong>Attention</strong> is about <em>communication</em>:<br>
+        tokens look at each other and mix information across the sequence.<br><br>
+        <strong>MLP</strong> is about <em>computation</em>:<br>
+        each token's vector is processed <em>independently</em> — no mixing with other tokens.<br><br>
+        Think of it as: attention gathers the right information, then MLP processes and transforms it.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#8bc34a; margin:0;">
+        <strong style="color:#8bc34a;">Why expand to 4× size?</strong><br><br>
+        The MLP is: <code>768 → 3072 → 768</code><br><br>
+        The expansion to 3072 creates a much larger "working space". In this space, the model can represent more complex combinations and patterns.<br><br>
+        Research has shown that the MLP layers store <strong>factual knowledge</strong> — when GPT knows that "Paris is the capital of France", it's stored in these weights, not in attention.<br><br>
+        The 4× ratio (n_embd × 4) is a design choice from the original Transformer paper, kept in GPT-2.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#8bc34a; margin:0;">
+        <strong style="color:#8bc34a;">What is GELU?</strong><br><br>
+        GELU (Gaussian Error Linear Unit) is the activation function between the two linear layers.<br><br>
+        It's similar to ReLU but smoother — instead of a hard zero cutoff, it has a gentle curve near zero.<br><br>
+        <code>GELU(x) ≈ x × Φ(x)</code><br>
+        where Φ is the Gaussian CDF.<br><br>
+        In practice: positive values pass through mostly unchanged, negative values get softly suppressed. This non-linearity is what allows the MLP to learn complex non-linear functions.
+      </div>
+    </div>
+
+    <!-- MLP architecture visual -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.85rem; color:#e0e0e0; font-weight:600; margin-bottom:14px; text-align:center;">MLP architecture for token "sat" (one token, processed independently):</div>
+
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;">
+
+        <!-- Input -->
+        <div style="text-align:center;">
+          <div style="background:#00bcd4; width:40px; height:120px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">768</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">input<br>(from ln2)</div>
+        </div>
+
+        <!-- Arrow + layer label -->
+        <div style="text-align:center;">
+          <div style="font-size:0.72rem; color:#8bc34a; font-weight:700; margin-bottom:2px;">c_fc</div>
+          <div style="font-size:1.4rem; color:#555;">→</div>
+          <div style="font-size:0.65rem; color:#888;">Linear<br>768→3072</div>
+        </div>
+
+        <!-- Expanded -->
+        <div style="text-align:center;">
+          <div style="background:#8bc34a; width:40px; height:200px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">3072</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">expanded<br>(4× wider)</div>
+        </div>
+
+        <!-- GELU -->
+        <div style="text-align:center;">
+          <div style="font-size:0.72rem; color:#f1c40f; font-weight:700; margin-bottom:2px;">GELU</div>
+          <div style="font-size:1.4rem; color:#555;">→</div>
+          <div style="font-size:0.65rem; color:#888;">non-linear<br>activation</div>
+        </div>
+
+        <!-- After GELU -->
+        <div style="text-align:center;">
+          <div style="background:#f1c40f; width:40px; height:200px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">3072</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">after GELU<br>(some suppressed)</div>
+        </div>
+
+        <!-- Project down -->
+        <div style="text-align:center;">
+          <div style="font-size:0.72rem; color:#ff9800; font-weight:700; margin-bottom:2px;">c_proj</div>
+          <div style="font-size:1.4rem; color:#555;">→</div>
+          <div style="font-size:0.65rem; color:#888;">Linear<br>3072→768</div>
+        </div>
+
+        <!-- Output -->
+        <div style="text-align:center;">
+          <div style="background:#ff9800; width:40px; height:120px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">768</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">MLP output<br>(still 768)</div>
+        </div>
+
+        <!-- Plus residual -->
+        <div style="font-size:2rem; color:#555; font-weight:300; line-height:1;">+</div>
+        <div style="text-align:center;">
+          <div style="background:#2ecc71; width:40px; height:120px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">768</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">residual<br>(skip from ln2)</div>
+        </div>
+
+        <div style="font-size:2rem; color:#555; font-weight:300; line-height:1;">→</div>
+        <!-- Final output -->
+        <div style="text-align:center;">
+          <div style="background:linear-gradient(180deg,#ff9800,#2ecc71); width:40px; height:120px; border-radius:8px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; font-size:0.7rem; font-weight:700; color:#0d0d1a; margin:0 auto;">768</div>
+          <div style="font-size:0.7rem; color:#888; margin-top:6px;">block output<br>"sat" enriched</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GELU curve description -->
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;">
+      <div style="flex:1; min-width:260px; background:rgba(241,196,15,0.08); border:1px solid rgba(241,196,15,0.3); border-radius:10px; padding:14px;">
+        <div style="font-size:0.8rem; color:#f1c40f; font-weight:700; margin-bottom:8px;">GELU activation — what it does to each of the 3072 values:</div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.75rem; line-height:1.8; color:#ccc;">
+          <div>
+            <strong style="color:#e74c3c;">Large negative</strong> (e.g. −3):<br>
+            → output ≈ 0 (fully suppressed)<br><br>
+            <strong style="color:#888;">Near zero</strong> (e.g. −0.1):<br>
+            → output ≈ −0.046 (slightly suppressed)
+          </div>
+          <div>
+            <strong style="color:#2ecc71;">Positive</strong> (e.g. 1.0):<br>
+            → output ≈ 0.841 (mostly passes through)<br><br>
+            <strong style="color:#4fc3f7;">Large positive</strong> (e.g. 3.0):<br>
+            → output ≈ 2.996 (passes through unchanged)
+          </div>
+        </div>
+        <div style="font-size:0.72rem; color:#888; margin-top:8px;">Key insight: GELU "gates" each neuron — useful signals get amplified, weak/negative ones get suppressed. The network learns to use this to make decisions.</div>
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#8bc34a; margin:0;">
+        <strong style="color:#8bc34a;">Parameter count for the MLP:</strong><br><br>
+        <code>c_fc  weight: 768 × 3072 = 2,359,296</code><br>
+        <code>c_fc  bias:   3072         =     3,072</code><br>
+        <code>c_proj weight: 3072 × 768 = 2,359,296</code><br>
+        <code>c_proj bias:   768         =       768</code><br>
+        <code>Total per block: ~4.7M params</code><br><br>
+        GPT-2 small has 12 blocks → <strong>~56M params</strong> just in MLP layers (out of 117M total).
+      </div>
+    </div>
+
+    <div class="callout" style="border-left-color:#8bc34a;">
+      In code (<code>MLP.forward()</code>):<br><br>
+      <code>def forward(self, x):</code><br>
+      <code>&nbsp;&nbsp;x = self.c_fc(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Linear: 768 → 3072</code><br>
+      <code>&nbsp;&nbsp;x = self.act(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GELU activation</code><br>
+      <code>&nbsp;&nbsp;x = self.c_proj(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Linear: 3072 → 768</code><br>
+      <code>&nbsp;&nbsp;x = self.dropout(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# dropout for regularisation</code><br>
+      <code>&nbsp;&nbsp;return x</code><br><br>
+      And in <code>Block.forward()</code>: <code>x = x + self.mlp(self.ln2(x))</code> — second residual connection added.
+    </div>
+  </div>
+
+  <!-- STEP 11: Full Transformer Block + Stacking -->
+  <div class="step-card" id="step-11">
+    <div class="step-header">
+      <div class="step-badge" style="background:#ff5722;">11</div>
+      <div>
+        <h2 style="color:#ff5722;">Full Transformer Block — Putting It All Together</h2>
+        <div class="step-desc">Steps 1–10 describe one Transformer block. GPT-2 small stacks 12 of these blocks. Each block refines every token's vector further. After block 12, a final LayerNorm and linear layer produce the next-token probabilities.</div>
+      </div>
+    </div>
+
+    <!-- One block summary -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.85rem; color:#e0e0e0; font-weight:600; margin-bottom:12px;">One complete Transformer block (what runs for every block, every forward pass):</div>
+      <div id="s11-block-flow" style="display:flex; flex-direction:column; gap:8px; max-width:600px; margin:0 auto;"></div>
+    </div>
+
+    <!-- Stacking 12 blocks -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.85rem; color:#e0e0e0; font-weight:600; margin-bottom:12px;">GPT-2 small stacks 12 of these blocks:</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center; margin-bottom:10px;">
+        <div style="background:#16213e; border:1px solid #3498db; border-radius:6px; padding:6px 10px; font-size:0.72rem; text-align:center; color:#4fc3f7;">Token + Position Embeddings<br><span style="color:#888; font-size:0.65rem;">wte + wpe</span></div>
+        <div style="color:#555; font-size:1.2rem;">→</div>
+        <div id="s11-blocks-row" style="display:flex; gap:4px; flex-wrap:wrap; justify-content:center;"></div>
+        <div style="color:#555; font-size:1.2rem;">→</div>
+        <div style="background:#16213e; border:1px solid #e74c3c; border-radius:6px; padding:6px 10px; font-size:0.72rem; text-align:center; color:#e74c3c;">LayerNorm<br>+ lm_head<br><span style="color:#888; font-size:0.65rem;">→ vocab logits</span></div>
+      </div>
+      <div style="font-size:0.75rem; color:#888; text-align:center;">Each arrow = one block. "sat"'s vector gets richer at every step.</div>
+    </div>
+
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:20px;">
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#ff5722; margin:0;">
+        <strong style="color:#ff5722;">What changes block by block?</strong><br><br>
+        <strong>Block 1:</strong> learns basic syntax — which words go together<br>
+        <strong>Blocks 2–4:</strong> learns grammar and local relationships<br>
+        <strong>Blocks 5–8:</strong> learns semantics — meaning and context<br>
+        <strong>Blocks 9–12:</strong> learns high-level concepts — who does what, and what comes next<br><br>
+        This is not programmed — it emerges from training on billions of tokens.
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#ff5722; margin:0;">
+        <strong style="color:#ff5722;">What does lm_head produce?</strong><br><br>
+        After all 12 blocks, each token has a 768-dim vector.<br><br>
+        The final linear layer (<code>lm_head</code>) maps this to 50,257 numbers — one per vocabulary token.<br><br>
+        <code>768 → 50,257</code><br><br>
+        These are called <strong>logits</strong>. Apply softmax to get probabilities: "given everything before 'sat', what token comes next?" — and the highest probability token is selected (or sampled).
+      </div>
+      <div class="callout" style="flex:1; min-width:220px; border-left-color:#ff5722; margin:0;">
+        <strong style="color:#ff5722;">GPT-2 small — full model summary:</strong><br><br>
+        <code>n_layer  = 12 blocks</code><br>
+        <code>n_head   = 12 heads</code><br>
+        <code>n_embd   = 768 dims</code><br>
+        <code>n_ctx    = 1024 context</code><br>
+        <code>vocab    = 50,257 tokens</code><br><br>
+        <code>Embeddings: ~39M params</code><br>
+        <code>12 × Attn:  ~28M params</code><br>
+        <code>12 × MLP:   ~56M params</code><br>
+        <code>Total:      ~117M params</code>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════ -->
+    <!-- NEW SECTION A: How "on" beats "in" during inference -->
+    <!-- ═══════════════════════════════════════════════════ -->
+    <div style="background:rgba(46,204,113,0.06); border:1px solid rgba(46,204,113,0.3); border-radius:14px; padding:20px; margin-bottom:22px;">
+      <div style="font-size:0.92rem; font-weight:700; color:#2ecc71; margin-bottom:16px; border-left:3px solid #2ecc71; padding-left:10px;">
+        Inference Example: "The cat sat" → why does the model pick "on" over "in"?
+      </div>
+
+      <div style="font-size:0.8rem; color:#aaa; margin-bottom:14px; line-height:1.6;">
+        This is the question that ties everything together. Here is the exact chain of events during <strong style="color:#2ecc71;">inference</strong> (text generation — not training).
+      </div>
+
+      <!-- Step-by-step chain -->
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step A</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">Tokenise input:</strong> "The cat sat" → token IDs <code>[464, 3797, 3332]</code><br>
+            Feed all 3 tokens into the model at once. Each gets its embedding + position encoding.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step B</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">Attention enriches "sat"'s vector:</strong> across all 12 blocks, the vector for position 2 ("sat") absorbs context from "The" and "cat". By block 12, it no longer just represents the word "sat" — it encodes the full meaning of <em>"a cat performing the action of sitting"</em>.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step C</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">MLP at each block further transforms the vector:</strong> the MLP layers have learned during training that "sitting" is typically followed by a location. The 768-dim vector for "sat" gradually shifts toward a region of vector space that is associated with "action + location phrase".
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step D</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">lm_head produces 50,257 logits:</strong> the final 768-dim vector of "sat" is multiplied by a weight matrix of shape <code>[768, 50257]</code>. Each of the 50,257 output numbers is a dot product of the "sat" vector with one token's learned output direction.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step E</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">"on" wins because its lm_head row aligns best:</strong> during training, the weight row corresponding to "on" was updated thousands of times on examples like "sat on", "standing on", "lying on". Its row vector ended up pointing in nearly the same direction as the "sat in context of sitting" vector. High dot product → high logit.
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <div style="background:#2ecc71; color:#0d0d1a; font-weight:800; font-size:0.75rem; padding:4px 10px; border-radius:20px; white-space:nowrap; margin-top:2px;">Step F</div>
+          <div style="font-size:0.78rem; color:#ccc; line-height:1.7;">
+            <strong style="color:#e0e0e0;">"in" also scores high but lower than "on":</strong> "in" is plausible ("sat in a chair"), so it gets a high logit too. But on average across all training examples of "sat ___", "on" appeared more often in the right position. So its row in lm_head ended up more aligned with the "sat" context vector.
+          </div>
+        </div>
+      </div>
+
+      <!-- Logits table visual -->
+      <div style="background:rgba(0,0,0,0.3); border-radius:10px; padding:14px; margin-bottom:14px;">
+        <div style="font-size:0.78rem; color:#2ecc71; font-weight:700; margin-bottom:10px;">Example logits from lm_head after "The cat sat" (50,257 total — showing top candidates):</div>
+        <div id="s11-logits-bars" style="display:flex; flex-direction:column; gap:6px;"></div>
+        <div style="font-size:0.7rem; color:#888; margin-top:8px;">
+          After softmax: "on" → 38%, "in" → 21%, "down" → 14%, "up" → 9%, "there" → 5%, everything else shares 13%
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#2ecc71; margin:0;">
+          <strong style="color:#2ecc71;">Greedy decoding (temperature=0):</strong><br><br>
+          Just pick the token with the highest logit.<br><br>
+          "on" has logit 9.2 → always pick "on".<br><br>
+          Deterministic but sometimes repetitive. Good for factual tasks.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#2ecc71; margin:0;">
+          <strong style="color:#2ecc71;">Sampling (temperature=1.0):</strong><br><br>
+          Apply softmax to get probabilities, then randomly sample.<br><br>
+          "on"=38%, "in"=21%, "down"=14% ...<br><br>
+          Sometimes picks "in" or "down" — adds variety. Good for creative text.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#2ecc71; margin:0;">
+          <strong style="color:#2ecc71;">Temperature scaling:</strong><br><br>
+          Divide all logits by temperature T before softmax.<br><br>
+          <code>T &lt; 1.0</code>: sharpen — "on" becomes even more dominant<br>
+          <code>T &gt; 1.0</code>: flatten — "in", "down", "up" all get similar chance<br><br>
+          <code>T=0.8</code> is a common sweet spot — varied but coherent.
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════ -->
+    <!-- NEW SECTION B: MLP training vs inference           -->
+    <!-- ═══════════════════════════════════════════════════ -->
+    <div style="background:rgba(139,195,74,0.06); border:1px solid rgba(139,195,74,0.3); border-radius:14px; padding:20px; margin-bottom:22px;">
+      <div style="font-size:0.92rem; font-weight:700; color:#8bc34a; margin-bottom:16px; border-left:3px solid #8bc34a; padding-left:10px;">
+        MLP during Training vs Inference — what is different?
+      </div>
+
+      <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px;">
+        <div style="flex:1; min-width:260px; background:rgba(231,76,60,0.08); border:1px solid rgba(231,76,60,0.3); border-radius:10px; padding:14px;">
+          <div style="font-size:0.82rem; color:#e74c3c; font-weight:700; margin-bottom:10px;">During TRAINING</div>
+          <div style="font-size:0.76rem; color:#ccc; line-height:1.9;">
+            <strong style="color:#e0e0e0;">1. Dropout is ON</strong><br>
+            Randomly zero out 10% of the 3072 neurons in the expanded layer. Forces the model to not over-rely on any single neuron. Each training step sees a slightly different network — this regularises it.<br><br>
+            <strong style="color:#e0e0e0;">2. Gradients flow through</strong><br>
+            Every GELU activation, every weight multiplication is tracked by autograd. After loss.backward(), every weight in c_fc and c_proj gets a gradient telling it which direction to move.<br><br>
+            <strong style="color:#e0e0e0;">3. The MLP is LEARNING what patterns mean</strong><br>
+            If the model keeps seeing "sat ___" followed by a location preposition in the training data, the MLP weights gradually encode: "when the context vector looks like this (cat + sitting), amplify the features associated with location words".<br><br>
+            <strong style="color:#e0e0e0;">4. Weight updates happen after every step</strong><br>
+            c_fc weights: shape [768, 3072] — all 2.36M values nudged slightly.<br>
+            c_proj weights: shape [3072, 768] — all 2.36M values nudged slightly.
+          </div>
+        </div>
+
+        <div style="flex:1; min-width:260px; background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.3); border-radius:10px; padding:14px;">
+          <div style="font-size:0.82rem; color:#2ecc71; font-weight:700; margin-bottom:10px;">During INFERENCE (generation)</div>
+          <div style="font-size:0.76rem; color:#ccc; line-height:1.9;">
+            <strong style="color:#e0e0e0;">1. Dropout is OFF</strong><br>
+            <code>model.eval()</code> disables dropout. All 3072 neurons are always active. The full learned capacity of the MLP is used for every prediction.<br><br>
+            <strong style="color:#e0e0e0;">2. No gradients computed</strong><br>
+            <code>with torch.no_grad():</code> wraps the generation loop. Autograd doesn't track anything — faster and uses far less memory. Weights are frozen.<br><br>
+            <strong style="color:#e0e0e0;">3. The MLP is APPLYING what it learned</strong><br>
+            The weights are fixed. The MLP just does the matrix multiplications — it takes the attention-enriched "sat" vector, expands it to 3072, applies GELU, contracts back to 768. The output direction of this transformation was baked in during training to point toward location-preposition territory.<br><br>
+            <strong style="color:#e0e0e0;">4. No weight updates</strong><br>
+            Everything is read-only. The same weights that were trained are just being used to transform the current input.
+          </div>
+        </div>
+      </div>
+
+      <!-- The key insight -->
+      <div style="background:rgba(139,195,74,0.1); border:1px solid rgba(139,195,74,0.4); border-radius:10px; padding:14px; margin-bottom:14px;">
+        <div style="font-size:0.8rem; color:#8bc34a; font-weight:700; margin-bottom:8px;">The key insight — what MLP weights actually store:</div>
+        <div style="font-size:0.76rem; color:#ccc; line-height:1.8;">
+          Think of each row of c_fc as a <strong>pattern detector</strong>. After training, one row might activate strongly when the input vector looks like "verb + animal subject". Another row activates for "question word at start of sentence". Another for "number followed by unit".<br><br>
+          GELU then gates these: strongly matched patterns pass through, weakly matched ones are suppressed.<br><br>
+          Then c_proj combines all the surviving pattern detections back into a 768-dim output that says: "given the patterns I detected, here is how to adjust this token's vector to make the final prediction easier".<br><br>
+          <strong style="color:#8bc34a;">In short:</strong> attention decides <em>which tokens are relevant</em>. MLP decides <em>what those tokens mean together</em> and <em>what should come next</em>. Both happen in every block, 12 times over.
+        </div>
+      </div>
+
+      <div class="callout" style="border-left-color:#8bc34a;">
+        <strong style="color:#8bc34a;">Code difference between training and inference:</strong><br><br>
+        <strong>Training:</strong><br>
+        <code>model.train()&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# dropout ON, gradients tracked</code><br>
+        <code>logits, loss = model(X, Y)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# forward pass</code><br>
+        <code>loss.backward()&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# compute gradients</code><br>
+        <code>optimizer.step()&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# update weights</code><br><br>
+        <strong>Inference:</strong><br>
+        <code>model.eval()&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# dropout OFF, weights frozen</code><br>
+        <code>with torch.no_grad():&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# no gradient tracking</code><br>
+        <code>&nbsp;&nbsp;logits, _ = model(X)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# forward pass only</code><br>
+        <code>&nbsp;&nbsp;next_token = sample(logits)&nbsp;&nbsp;&nbsp;# pick next token</code>
+      </div>
+    </div>
+
+    <!-- Final flow: token all the way to prediction -->
+    <div style="background:rgba(255,87,34,0.07); border:1px solid rgba(255,87,34,0.3); border-radius:12px; padding:16px; margin-bottom:14px;">
+      <div style="font-size:0.82rem; color:#ff5722; font-weight:700; margin-bottom:10px;">Complete journey of "sat" from raw token to next-word prediction:</div>
+      <div style="font-size:0.78rem; color:#ccc; line-height:2.0;">
+        <span style="color:#2ecc71;">Token ID 3332</span> ("sat") &nbsp;→&nbsp;
+        <span style="color:#4fc3f7;">wte lookup</span> → 768-dim vector &nbsp;+&nbsp;
+        <span style="color:#a5d6a7;">wpe position 2</span> → add position info<br>
+        &nbsp;&nbsp;&nbsp;→ <span style="color:#ff9800;">Block 1</span>: LayerNorm → Attention (Steps 1–8) → Residual → LayerNorm → MLP (Step 10) → Residual<br>
+        &nbsp;&nbsp;&nbsp;→ <span style="color:#ff9800;">Block 2 … Block 12</span>: same structure, deeper understanding each time<br>
+        &nbsp;&nbsp;&nbsp;→ <span style="color:#e74c3c;">Final LayerNorm</span> → <span style="color:#e74c3c;">lm_head Linear(768→50257)</span> → logits<br>
+        &nbsp;&nbsp;&nbsp;→ <span style="color:#f1c40f;">Softmax + sample</span> → <strong style="color:#2ecc71;">"on"</strong> wins (logit 9.2, prob 38%) over <strong style="color:#e74c3c;">"in"</strong> (logit 7.8, prob 21%)
+      </div>
+    </div>
+
+    <div class="callout" style="border-left-color:#ff5722;">
+      In code (<code>GPT.forward()</code>):<br><br>
+      <code>tok_emb = self.transformer.wte(idx)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# token embeddings</code><br>
+      <code>pos_emb = self.transformer.wpe(pos)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# position embeddings</code><br>
+      <code>x = tok_emb + pos_emb</code><br>
+      <code>for block in self.transformer.h: x = block(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 12 blocks</code><br>
+      <code>x = self.transformer.ln_f(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# final LayerNorm</code><br>
+      <code>logits = self.lm_head(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# → [B, T, 50257]</code>
+    </div>
+  </div>
+
+  <!-- STEP 12: Training Loop -->
+  <div class="step-card" id="step-12">
+    <div class="step-header">
+      <div class="step-badge" style="background:linear-gradient(135deg,#e74c3c,#f39c12);">12</div>
+      <div>
+        <h2 style="color:#f39c12;">The Training Loop — Forward → Loss → Backward → Update</h2>
+        <div class="step-desc">Everything so far was one forward pass. Training means doing this millions of times, measuring how wrong the prediction was, and nudging every weight slightly in the right direction. Here is the full cycle.</div>
+      </div>
+    </div>
+
+    <!-- Phase 1: Forward Pass -->
+    <div style="margin-bottom:22px;">
+      <div style="font-size:0.9rem; font-weight:700; color:#4fc3f7; border-left:3px solid #4fc3f7; padding-left:10px; margin-bottom:12px;">Phase 1 — Forward Pass</div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#4fc3f7; margin:0;">
+          <strong style="color:#4fc3f7;">What happens:</strong><br><br>
+          Feed a batch of token sequences into the model. Every token travels through:<br><br>
+          <code>Embeddings → 12 × (Attn + MLP) → LayerNorm → lm_head</code><br><br>
+          Output: <strong>logits</strong> — a tensor of shape <code>[B, T, 50257]</code><br><br>
+          For each position in each sequence, we get 50,257 raw scores — one per vocabulary token. The highest score is the model's best guess for what comes next.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#4fc3f7; margin:0;">
+          <strong style="color:#4fc3f7;">Concrete example:</strong><br><br>
+          Input batch: <code>["The", "cat", "sat"]</code><br>
+          Targets:     <code>["cat", "sat", "on"]</code><br><br>
+          After the forward pass, position 2 ("sat") produces logits like:<br><br>
+          <code>"on"   →  8.3  &lt;-- highest</code><br>
+          <code>"in"   →  4.1</code><br>
+          <code>"with" →  2.7</code><br>
+          <code>"the"  →  1.2</code><br>
+          <code>... 50,253 more ...</code><br><br>
+          The model is guessing "on" — which is correct. But during early training these scores are random noise.
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 2: Loss -->
+    <div style="margin-bottom:22px;">
+      <div style="font-size:0.9rem; font-weight:700; color:#e74c3c; border-left:3px solid #e74c3c; padding-left:10px; margin-bottom:12px;">Phase 2 — Loss Calculation (Cross-Entropy)</div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#e74c3c; margin:0;">
+          <strong style="color:#e74c3c;">What is cross-entropy loss?</strong><br><br>
+          Cross-entropy measures "how surprised was the model by the correct answer?"<br><br>
+          <code>loss = -log(probability of correct token)</code><br><br>
+          If the model assigned 90% to the right token → loss ≈ 0.1 (good)<br>
+          If the model assigned 1% to the right token → loss ≈ 4.6 (bad)<br><br>
+          At the very start, the model assigns roughly equal probability to all 50,257 tokens → loss ≈ log(50257) ≈ <strong>10.8</strong>. That is why GPT-2 training starts near 10.8.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#e74c3c; margin:0;">
+          <strong style="color:#e74c3c;">How it is computed in code:</strong><br><br>
+          <code>logits = logits.view(B*T, vocab_size)</code><br>
+          <code>targets = targets.view(B*T)</code><br>
+          <code>loss = F.cross_entropy(logits, targets)</code><br><br>
+          This flattens all B×T predictions, compares each against its target token, and averages the -log(p) across all positions.<br><br>
+          The result is a single number — e.g. <strong>3.42</strong> — summarising "how wrong is the entire model right now".
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#e74c3c; margin:0;">
+          <strong style="color:#e74c3c;">Loss as a number line:</strong><br><br>
+          <code style="line-height:2.4;">
+            10.8 — random model (start of training)<br>
+             4.0 — learning something<br>
+             2.5 — getting good<br>
+             1.5 — strong model<br>
+             1.0 — very good<br>
+            &lt;1.0 — near-memorisation
+          </code><br>
+          Shakespeare model trained to ~1.56. GPT-2 on web text reaches ~3.0 on held-out data (much harder task).
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 3: Backward Pass -->
+    <div style="margin-bottom:22px;">
+      <div style="font-size:0.9rem; font-weight:700; color:#a5d6a7; border-left:3px solid #a5d6a7; padding-left:10px; margin-bottom:12px;">Phase 3 — Backward Pass (Backpropagation)</div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#a5d6a7; margin:0;">
+          <strong style="color:#a5d6a7;">What is backpropagation?</strong><br><br>
+          We have one number — the loss. We need to know: for every single weight in the model, if I increase it slightly, does the loss go up or down?<br><br>
+          This answer is the <strong>gradient</strong> — one number per weight.<br><br>
+          Backprop computes all ~117 million gradients at once by walking backwards through every operation using the chain rule of calculus.<br><br>
+          PyTorch tracks every operation in the forward pass automatically (autograd) and reverses them in one call.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#a5d6a7; margin:0;">
+          <strong style="color:#a5d6a7;">What a gradient tells you:</strong><br><br>
+          For a weight w with gradient g:<br><br>
+          <code>g &gt; 0</code> → increasing w makes loss worse → decrease w<br>
+          <code>g &lt; 0</code> → increasing w makes loss better → increase w<br>
+          <code>g = 0</code> → w has no effect on loss<br><br>
+          Before using gradients we clip them:<br>
+          <code>clip_grad_norm_(params, 1.0)</code><br><br>
+          This caps the total gradient magnitude to prevent any single step from being catastrophically large (exploding gradients).
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#a5d6a7; margin:0;">
+          <strong style="color:#a5d6a7;">In code:</strong><br><br>
+          <code>loss.backward()</code><br><br>
+          That single call computes gradients for all 117M parameters simultaneously.<br><br>
+          After this, every parameter <code>p</code> has <code>p.grad</code> filled — a tensor the same shape as <code>p</code> containing the gradient.<br><br>
+          With mixed precision (float16), the GradScaler handles gradient scaling to prevent underflow:<br>
+          <code>scaler.scale(loss).backward()</code><br>
+          <code>scaler.unscale_(optimizer)</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 4: Optimizer -->
+    <div style="margin-bottom:22px;">
+      <div style="font-size:0.9rem; font-weight:700; color:#ffcc80; border-left:3px solid #ffcc80; padding-left:10px; margin-bottom:12px;">Phase 4 — Optimizer Step (AdamW)</div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#ffcc80; margin:0;">
+          <strong style="color:#ffcc80;">What AdamW does:</strong><br><br>
+          Plain SGD: <code>w = w - lr * gradient</code><br><br>
+          AdamW is smarter — it maintains a moving average of past gradients (momentum) and a moving average of squared gradients (adaptive rate):<br><br>
+          <code>m = 0.9*m + 0.1*grad</code> &nbsp;← momentum<br>
+          <code>v = 0.999*v + 0.001*grad^2</code> &nbsp;← variance<br>
+          <code>w = w - lr * m / (sqrt(v) + e)</code><br><br>
+          Weights that fluctuate a lot get smaller updates. Steady weights get larger updates. Much more stable than plain SGD.
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#ffcc80; margin:0;">
+          <strong style="color:#ffcc80;">Weight decay (the "W" in AdamW):</strong><br><br>
+          After the gradient step, all weights are slightly shrunk:<br>
+          <code>w = w * (1 - lr * weight_decay)</code><br><br>
+          This regularises the model — prevents any single weight from growing very large, which causes overfitting.<br><br>
+          In nanoGPT weight decay is only applied to 2D parameters (weight matrices). Biases and LayerNorm scales (1D tensors) are excluded:<br><br>
+          <code>decay_params   = [p if p.dim() >= 2]</code><br>
+          <code>nodecay_params = [p if p.dim() &lt; 2]</code>
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#ffcc80; margin:0;">
+          <strong style="color:#ffcc80;">Learning rate schedule:</strong><br><br>
+          The lr follows a cosine schedule with linear warmup:<br><br>
+          <strong>Warmup</strong> (first 100 steps): lr ramps from near-zero to max_lr. Prevents instability when gradients are noisy at the start.<br><br>
+          <strong>Cosine decay</strong> (steps 100 to 5000): lr gradually decreases following a cosine curve, ending at min_lr = max_lr / 10.<br><br>
+          High lr early → explore the loss landscape.<br>
+          Low lr late → fine-tune and settle into a minimum.
+        </div>
+      </div>
+    </div>
+
+    <!-- Full cycle visual -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.85rem; color:#e0e0e0; font-weight:600; margin-bottom:14px; text-align:center;">The complete training cycle — one iteration:</div>
+      <div id="s12-cycle" style="display:flex; flex-wrap:wrap; gap:0; justify-content:center; align-items:center;"></div>
+    </div>
+
+    <!-- Gradient accumulation -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:0.9rem; font-weight:700; color:#9b59b6; border-left:3px solid #9b59b6; padding-left:10px; margin-bottom:12px;">Bonus: Gradient Accumulation</div>
+      <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+          <strong style="color:#9b59b6;">The problem:</strong><br><br>
+          We want a large effective batch size (e.g. 512 sequences) for stable gradients. But 512 sequences of 1024 tokens each won't fit in GPU memory at once.<br><br>
+          <strong style="color:#9b59b6;">The solution:</strong><br><br>
+          Process smaller micro-batches one at a time. Accumulate (add) gradients from each before doing one optimizer step.<br><br>
+          <code>effective_batch = micro_batch_size * grad_accum_steps</code>
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+          <strong style="color:#9b59b6;">In code:</strong><br><br>
+          <code>optimizer.zero_grad()</code><br>
+          <code>for micro_step in range(accum_steps):</code><br>
+          <code>&nbsp;&nbsp;X, Y = get_batch('train')</code><br>
+          <code>&nbsp;&nbsp;with autocast():</code><br>
+          <code>&nbsp;&nbsp;&nbsp;&nbsp;logits, loss = model(X, Y)</code><br>
+          <code>&nbsp;&nbsp;loss = loss / accum_steps</code><br>
+          <code>&nbsp;&nbsp;scaler.scale(loss).backward()</code><br>
+          <code>scaler.unscale_(optimizer)</code><br>
+          <code>clip_grad_norm_(params, 1.0)</code><br>
+          <code>scaler.step(optimizer)</code><br>
+          <code>scaler.update()</code>
+        </div>
+        <div class="callout" style="flex:1; min-width:220px; border-left-color:#9b59b6; margin:0;">
+          <strong style="color:#9b59b6;">Why zero_grad() at the start?</strong><br><br>
+          PyTorch accumulates gradients by default — calling <code>.backward()</code> multiple times adds to <code>p.grad</code>.<br><br>
+          This is deliberately exploited for gradient accumulation across micro-steps.<br><br>
+          But between training iterations we must clear them, otherwise gradients from the previous step contaminate the next.<br><br>
+          <code>optimizer.zero_grad(set_to_none=True)</code><br><br>
+          <code>set_to_none=True</code> is faster — it frees memory entirely rather than filling with zeros.
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="border-left-color:#f39c12;">
+      <strong style="color:#f39c12;">The big picture — what training does over 5000 steps:</strong><br><br>
+      Step &nbsp;&nbsp;&nbsp;0: All weights random. Loss ≈ 10.8. Model outputs gibberish.<br>
+      Step &nbsp;100: Weights slightly adjusted. Loss ≈ 7.0. Model learns common token pairs.<br>
+      Step &nbsp;500: Loss ≈ 4.0. Model produces vaguely word-like sequences.<br>
+      Step 1000: Loss ≈ 3.0. Sentences start to have grammatical structure.<br>
+      Step 5000: Loss ≈ 2.5–3.0. Model generates coherent paragraphs in the training style.<br><br>
+      Each step = one forward pass + one backward pass + one weight update across all 117M parameters. The optimizer nudges every weight by a tiny amount — typically ~0.0003. After thousands of steps these tiny nudges accumulate into a model that has learned the structure of language.
+    </div>
+  </div>
+
+</div><!-- /steps-wrap -->
+
+<!-- Floating tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ─────────────────────────────────────────────
+//  DATA
+// ─────────────────────────────────────────────
+const TOKENS = ["The", "cat", "sat", "on", "mat"];
+const TOKEN_COLORS = {
+  The: "#e74c3c",
+  cat: "#e67e22",
+  sat: "#2ecc71",
+  on:  "#3498db",
+  mat: "#9b59b6"
+};
+const HEAD_COLORS = [
+  "#e74c3c","#e67e22","#f1c40f","#2ecc71","#1abc9c",
+  "#3498db","#9b59b6","#e91e63","#00bcd4","#8bc34a",
+  "#ff5722","#607d8b"
+];
+
+// Raw attention scores (pre-mask, post-scale)
+const RAW_SCORES = [
+  [0.80, 0.20, 0.15, 0.10, 0.05],
+  [0.30, 0.90, 0.25, 0.12, 0.08],
+  [0.20, 0.70, 0.85, 0.18, 0.10],
+  [0.15, 0.35, 0.50, 0.92, 0.20],
+  [0.10, 0.25, 0.40, 0.55, 0.95]
+];
+
+// Masked scores (upper triangle → -inf → 0 visually)
+const MASKED_SCORES = RAW_SCORES.map((row, r) =>
+  row.map((v, c) => (c > r ? null : v))
+);
+
+// Softmax weights (%) for each row (only allowed cells sum to 100)
+const SOFTMAX_WEIGHTS = [
+  [100,   0,   0,  0,  0],
+  [ 27,  73,   0,  0,  0],
+  [ 15,  70,  15,  0,  0],
+  [  6,  18,  30, 46,  0],
+  [  4,  10,  19, 28, 39]
+];
+
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+let currentStep = 0;
+const TOTAL_STEPS = 13;
+let showAll = false;
+
+// ─────────────────────────────────────────────
+//  INIT ALL STEPS
+// ─────────────────────────────────────────────
+function initAll() {
+  buildStep1();
+  buildStep2();
+  buildStep3();
+  buildStep3b();
+  buildStep4();
+  buildStep5();
+  buildStep6();
+  buildStep7();
+  buildStep8();
+  buildStep9();
+  buildStep10();
+  buildStep11();
+  buildStep12();
+  goToStep(0);
+}
+
+// ─────────────────────────────────────────────
+//  STEP 1
+// ─────────────────────────────────────────────
+function buildStep1() {
+  const wrap = document.getElementById('s1-tokens');
+  TOKENS.forEach((tok, i) => {
+    const col = TOKEN_COLORS[tok];
+    const div = document.createElement('div');
+    div.className = 'token-box';
+    div.innerHTML = `
+      <div class="token-label" style="background:${col};">
+        ${tok}
+        <span class="token-idx">${i}</span>
+      </div>
+      <div class="token-vec" style="background:linear-gradient(90deg,${col},${col}88);"></div>
+      <div class="token-dim">768-dim</div>`;
+    wrap.appendChild(div);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  STEP 2
+// ─────────────────────────────────────────────
+function buildStep2() {
+  const grid = document.getElementById('s2-qkv');
+  TOKENS.forEach((tok) => {
+    const col = TOKEN_COLORS[tok];
+    const div = document.createElement('div');
+    div.className = 'qkv-col';
+    div.innerHTML = `
+      <div class="token-label" style="background:${col}; font-size:0.78rem; padding:7px 10px;">${tok}</div>
+      <div class="arrow-down">↓</div>
+      <div class="qkv-block" style="background:var(--q-col); height:34px; line-height:34px;">Q<br><span style="font-size:0.6rem;">256-dim</span></div>
+      <div class="qkv-block" style="background:var(--k-col); height:34px; line-height:34px;">K<br><span style="font-size:0.6rem;">256-dim</span></div>
+      <div class="qkv-block" style="background:var(--v-col); height:34px; line-height:34px;">V<br><span style="font-size:0.6rem;">256-dim</span></div>`;
+    grid.appendChild(div);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  STEP 3
+// ─────────────────────────────────────────────
+function buildStep3() {
+  ['q','k','v'].forEach(type => {
+    const bar = document.getElementById(`s3-headbar-${type}`);
+    const baseCol = type === 'q' ? '#4fc3f7' : type === 'k' ? '#a5d6a7' : '#ffcc80';
+    HEAD_COLORS.forEach((hc, i) => {
+      const seg = document.createElement('div');
+      seg.className = 'head-seg';
+      seg.style.background = hc;
+      seg.textContent = `h${i}`;
+      seg.title = `Head ${i} · 64 dims`;
+      bar.appendChild(seg);
+    });
+  });
+  const labelRow = document.getElementById('s3-head-labels');
+  HEAD_COLORS.forEach((hc, i) => {
+    const pill = document.createElement('div');
+    pill.className = 'head-pill';
+    pill.style.background = hc;
+    pill.textContent = `Head ${i}`;
+    labelRow.appendChild(pill);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  MATRIX BUILDER (shared)
+// ─────────────────────────────────────────────
+function scoreToColor(v, alpha=1) {
+  // white (low) → deep blue (high)
+  const r = Math.round(10  + (1-v)*200);
+  const g = Math.round(20  + (1-v)*180);
+  const b = Math.round(80  + v*175);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function buildMatrix(tableEl, cellData, renderFn, clickFn, tooltipFn) {
+  tableEl.innerHTML = '';
+  // header row
+  const thead = document.createElement('thead');
+  const hrow  = document.createElement('tr');
+  hrow.appendChild(document.createElement('th')); // corner
+  TOKENS.forEach(tok => {
+    const th = document.createElement('th');
+    th.style.color = TOKEN_COLORS[tok];
+    th.textContent = tok;
+    hrow.appendChild(th);
+  });
+  thead.appendChild(hrow);
+  tableEl.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  cellData.forEach((row, r) => {
+    const tr = document.createElement('tr');
+    tr.id = `${tableEl.id}-row${r}`;
+    // row label
+    const lbl = document.createElement('td');
+    lbl.className = 'matrix-row-label';
+    lbl.style.color = TOKEN_COLORS[TOKENS[r]];
+    lbl.textContent = TOKENS[r];
+    tr.appendChild(lbl);
+
+    row.forEach((val, c) => {
+      const td = document.createElement('td');
+      renderFn(td, val, r, c);
+      td.addEventListener('click', () => clickFn(tableEl, r, c));
+      td.addEventListener('mousemove', e => showTooltip(e, tooltipFn(val, r, c)));
+      td.addEventListener('mouseleave', hideTooltip);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tableEl.appendChild(tbody);
+}
+
+// ─────────────────────────────────────────────
+//  STEP 3b — TRANSITION: per-token QKV → full score matrix
+// ─────────────────────────────────────────────
+function buildStep3b() {
+  const TOKEN_ORDER = ['The','cat','sat','on','mat'];
+
+  // --- All tokens QKV grid ---
+  const allQkv = document.getElementById('s3b-all-qkv');
+  TOKEN_ORDER.forEach(tok => {
+    const col = TOKEN_COLORS[tok];
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;';
+    div.innerHTML = `
+      <div style="background:${col};padding:6px 10px;border-radius:8px;font-weight:700;font-size:0.78rem;color:#fff;text-align:center;">${tok}</div>
+      <div style="font-size:0.8rem;color:#888;">↓</div>
+      <div style="background:var(--q-col);width:100%;padding:4px;border-radius:5px;text-align:center;font-size:0.68rem;font-weight:700;color:#0d0d1a;">Q</div>
+      <div style="background:var(--k-col);width:100%;padding:4px;border-radius:5px;text-align:center;font-size:0.68rem;font-weight:700;color:#0d0d1a;">K</div>
+      <div style="background:var(--v-col);width:100%;padding:4px;border-radius:5px;text-align:center;font-size:0.68rem;font-weight:700;color:#0d0d1a;">V</div>`;
+    allQkv.appendChild(div);
+  });
+
+  // --- Q rows (stacked) ---
+  const qStack = document.getElementById('s3b-q-stack');
+  TOKEN_ORDER.forEach(tok => {
+    const col = TOKEN_COLORS[tok];
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;';
+    row.innerHTML = `
+      <div style="font-size:0.7rem;color:${col};width:26px;font-weight:700;">${tok}</div>
+      <div style="background:var(--q-col);width:110px;height:20px;border-radius:4px;opacity:0.85;display:flex;align-items:center;justify-content:center;font-size:0.65rem;color:#0d0d1a;font-weight:700;">Q[${TOKEN_ORDER.indexOf(tok)}] · 64 dims</div>`;
+    qStack.appendChild(row);
+  });
+
+  // --- K^T columns (side by side) ---
+  const kStack = document.getElementById('s3b-k-stack');
+  TOKEN_ORDER.forEach(tok => {
+    const col = TOKEN_COLORS[tok];
+    const colDiv = document.createElement('div');
+    colDiv.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;';
+    colDiv.innerHTML = `
+      <div style="background:var(--k-col);width:20px;height:110px;border-radius:4px;opacity:0.85;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#0d0d1a;font-weight:700;">K[${TOKEN_ORDER.indexOf(tok)}]</div>
+      <div style="font-size:0.65rem;color:${col};font-weight:700;">${tok}</div>`;
+    kStack.appendChild(colDiv);
+  });
+
+  // --- Mini score matrix ---
+  const scoreMini = document.getElementById('s3b-score-mini');
+  // example scores for visualization (same as RAW_SCORES)
+  const exScores = [
+    [0.95,0.20,0.15,0.10,0.08],
+    [0.25,0.90,0.30,0.12,0.09],
+    [0.20,0.70,0.85,0.18,0.10],
+    [0.15,0.35,0.50,0.92,0.20],
+    [0.10,0.25,0.40,0.55,0.95]
+  ];
+  TOKEN_ORDER.forEach((rowTok, r) => {
+    TOKEN_ORDER.forEach((colTok, c) => {
+      const v = exScores[r][c];
+      const cell = document.createElement('div');
+      cell.style.cssText = `width:32px;height:32px;border-radius:4px;background:${scoreToColor(v)};display:flex;align-items:center;justify-content:center;font-size:0.58rem;color:#e0e0e0;font-weight:600;cursor:pointer;transition:transform 0.15s;`;
+      cell.textContent = v.toFixed(2);
+      cell.title = `Q("${rowTok}") · K("${colTok}") = ${v.toFixed(2)}`;
+      cell.addEventListener('mouseenter', () => { cell.style.transform='scale(1.2)'; });
+      cell.addEventListener('mouseleave', () => { cell.style.transform='scale(1)'; });
+      scoreMini.appendChild(cell);
+    });
+  });
+
+  // --- Per-cell explanation for "sat" row ---
+  const cellExp = document.getElementById('s3b-cell-explain');
+  const satScores = exScores[2]; // "sat" is index 2
+  const descriptions = [
+    '"sat" vs "The": low relevance',
+    '"sat" vs "cat": high! subject–verb',
+    '"sat" vs "sat": self-attention',
+    '"sat" vs "on": blocked (future)',
+    '"sat" vs "mat": blocked (future)'
+  ];
+  TOKEN_ORDER.forEach((tok, c) => {
+    const col = TOKEN_COLORS[tok];
+    const isFuture = c > 2;
+    const card = document.createElement('div');
+    card.style.cssText = `background:${isFuture ? 'rgba(231,76,60,0.15)' : 'rgba(52,152,219,0.12)'};border:1px solid ${isFuture ? 'rgba(231,76,60,0.4)' : 'rgba(52,152,219,0.3)'};border-radius:8px;padding:8px;font-size:0.72rem;text-align:center;`;
+    card.innerHTML = `
+      <div style="font-weight:700;color:${col};margin-bottom:4px;">sat → ${tok}</div>
+      <div style="font-size:1rem;font-weight:800;color:${isFuture ? '#e74c3c' : '#4fc3f7'};margin-bottom:4px;">${isFuture ? '✗ −∞' : satScores[c].toFixed(2)}</div>
+      <div style="color:#aaa;line-height:1.4;">${descriptions[c]}</div>`;
+    cellExp.appendChild(card);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  STEP 4
+// ─────────────────────────────────────────────
+function buildStep4() {
+  const el = document.getElementById('s4-matrix');
+  buildMatrix(
+    el,
+    RAW_SCORES,
+    (td, val, r, c) => {
+      td.style.background = scoreToColor(val);
+      td.style.color = val > 0.5 ? '#fff' : '#aaa';
+      td.textContent = val.toFixed(2);
+    },
+    (tbl, r, c) => highlightRowCol(tbl, r, c),
+    (val, r, c) => `${TOKENS[r]} → ${TOKENS[c]}: ${val.toFixed(2)}`
+  );
+}
+
+// ─────────────────────────────────────────────
+//  STEP 5
+// ─────────────────────────────────────────────
+function buildStep5() {
+  const el = document.getElementById('s5-matrix');
+  buildMatrix(
+    el,
+    MASKED_SCORES,
+    (td, val, r, c) => {
+      if (val === null) {
+        td.classList.add('cell-blocked');
+        td.textContent = '✕';
+        td.title = 'blocked';
+      } else {
+        td.style.background = scoreToColor(val, 0.85);
+        td.style.color = val > 0.5 ? '#fff' : '#aaa';
+        td.textContent = val.toFixed(2);
+      }
+    },
+    (tbl, r, c) => highlightRowCol(tbl, r, c),
+    (val, r, c) => val === null
+      ? `${TOKENS[r]} → ${TOKENS[c]}: BLOCKED (future)`
+      : `${TOKENS[r]} → ${TOKENS[c]}: ${val.toFixed(2)}`
+  );
+}
+
+// ─────────────────────────────────────────────
+//  STEP 6
+// ─────────────────────────────────────────────
+function buildStep6() {
+  // Bar chart for "sat" row
+  const satRow = SOFTMAX_WEIGHTS[2];
+  const barsEl = document.getElementById('s6-bars');
+  TOKENS.forEach((tok, i) => {
+    const pct = satRow[i];
+    const col = TOKEN_COLORS[tok];
+    barsEl.innerHTML += `
+      <div class="bar-row">
+        <span class="bar-token" style="color:${col};">${tok}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct}%; background:${col};">${pct > 8 ? pct+'%' : ''}</div>
+        </div>
+        <span class="bar-pct" style="color:${col};">${pct}%</span>
+      </div>`;
+  });
+
+  // Full matrix
+  const el = document.getElementById('s6-matrix');
+  buildMatrix(
+    el,
+    SOFTMAX_WEIGHTS,
+    (td, val, r, c) => {
+      if (val === 0 && c > r) {
+        td.classList.add('cell-blocked');
+        td.textContent = '0%';
+      } else {
+        const intensity = val / 100;
+        td.style.background = scoreToColor(intensity, 0.9);
+        td.style.color = val > 50 ? '#fff' : '#ccc';
+        td.textContent = val + '%';
+      }
+    },
+    (tbl, r, c) => highlightRowCol(tbl, r, c),
+    (val, r, c) => `${TOKENS[r]} attends to ${TOKENS[c]}: ${val}%`
+  );
+}
+
+// ─────────────────────────────────────────────
+//  STEP 7
+// ─────────────────────────────────────────────
+function buildStep7() {
+  // Only the non-zero terms for "sat" (index 2)
+  const weights = [0.15, 0.70, 0.15];
+  const relevant = [0, 1, 2]; // The, cat, sat
+
+  const eqEl = document.getElementById('s7-equation');
+  relevant.forEach((ti, idx) => {
+    const tok  = TOKENS[ti];
+    const col  = TOKEN_COLORS[tok];
+    const w    = weights[idx];
+
+    if (idx > 0) {
+      const plus = document.createElement('span');
+      plus.className = 'wsum-plus';
+      plus.textContent = '+';
+      eqEl.appendChild(plus);
+    }
+
+    const term = document.createElement('div');
+    term.className = 'wsum-term';
+    term.innerHTML = `
+      <span class="wsum-coeff">${w.toFixed(2)}</span>
+      <span class="wsum-times">×</span>
+      <span class="wsum-vec" style="background:${col};">V("${tok}")</span>`;
+    eqEl.appendChild(term);
+  });
+
+  const eq = document.createElement('span');
+  eq.className = 'wsum-equals';
+  eq.textContent = '=';
+  eqEl.appendChild(eq);
+
+  const res = document.createElement('div');
+  res.className = 'wsum-result';
+  res.textContent = 'output("sat")';
+  eqEl.appendChild(res);
+
+  // Visual bars
+  const visEl = document.getElementById('s7-visual');
+  relevant.forEach((ti, idx) => {
+    const tok  = TOKENS[ti];
+    const col  = TOKEN_COLORS[tok];
+    const w    = weights[idx];
+    const barH = Math.round(w * 120);
+
+    if (idx > 0) {
+      const plus = document.createElement('span');
+      plus.className = 'wsum-plus';
+      plus.style.fontSize = '1.4rem';
+      plus.textContent = '+';
+      visEl.appendChild(plus);
+    }
+
+    const term = document.createElement('div');
+    term.className = 'wsum-vis-term';
+    term.innerHTML = `
+      <div class="wsum-vis-bar" style="background:${col}; width:52px; height:${barH}px;">V</div>
+      <div class="wsum-vis-coeff">${(w*100).toFixed(0)}%</div>
+      <div style="font-size:0.7rem; color:${col}; font-weight:700;">${tok}</div>`;
+    visEl.appendChild(term);
+  });
+
+  const eq2 = document.createElement('span');
+  eq2.className = 'wsum-equals';
+  eq2.style.fontSize = '1.6rem';
+  eq2.textContent = '=';
+  visEl.appendChild(eq2);
+
+  const resVis = document.createElement('div');
+  resVis.innerHTML = `
+    <div class="wsum-vis-bar" style="background:linear-gradient(180deg,#4fc3f7,#9b59b6); width:52px; height:100px;">out</div>
+    <div class="wsum-vis-coeff" style="color:#4fc3f7; text-align:center;">sat</div>`;
+  resVis.style.display = 'flex';
+  resVis.style.flexDirection = 'column';
+  resVis.style.alignItems = 'center';
+  resVis.style.gap = '5px';
+  visEl.appendChild(resVis);
+}
+
+// ─────────────────────────────────────────────
+//  STEP 8
+// ─────────────────────────────────────────────
+function buildStep8() {
+  const headsEl  = document.getElementById('s8-heads');
+  const concatEl = document.getElementById('s8-concat');
+
+  HEAD_COLORS.forEach((hc, i) => {
+    const box = document.createElement('div');
+    box.className = 'mh-head-box';
+    box.innerHTML = `
+      <div class="mh-head-bar" style="background:${hc};">h${i}</div>
+      <div class="mh-head-label">64-dim</div>`;
+    headsEl.appendChild(box);
+
+    const seg = document.createElement('div');
+    seg.className = 'mh-concat-seg';
+    seg.style.background = hc;
+    seg.title = `Head ${i} segment`;
+    concatEl.appendChild(seg);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  STEP 9 — Residual + LayerNorm (no dynamic content, HTML is static)
+// ─────────────────────────────────────────────
+function buildStep9() {
+  // All content is static HTML in step-9 — nothing to build dynamically
+}
+
+// ─────────────────────────────────────────────
+//  STEP 10 — MLP (no dynamic content, HTML is static)
+// ─────────────────────────────────────────────
+function buildStep10() {
+  // All content is static HTML in step-10 — nothing to build dynamically
+}
+
+// ─────────────────────────────────────────────
+//  STEP 11 — Full Transformer Block
+// ─────────────────────────────────────────────
+function buildStep11() {
+  // Block flow steps
+  const flow = document.getElementById('s11-block-flow');
+  const steps = [
+    { label: 'Input x', color: '#2ecc71',  note: '768-dim vector for each token (from previous block or embedding)' },
+    { label: 'LayerNorm (ln1)', color: '#00bcd4', note: 'normalise before attention' },
+    { label: 'CausalSelfAttention', color: '#4fc3f7', note: 'Steps 1–8: Q/K/V → scores → mask → softmax → weighted sum → c_proj' },
+    { label: '+ Residual', color: '#ff9800', note: 'x = x + attn_output  (skip connection)' },
+    { label: 'LayerNorm (ln2)', color: '#00bcd4', note: 'normalise before MLP' },
+    { label: 'MLP  (c_fc → GELU → c_proj)', color: '#8bc34a', note: '768 → 3072 → GELU → 768: token thinks independently' },
+    { label: '+ Residual', color: '#ff9800', note: 'x = x + mlp_output  (second skip connection)' },
+    { label: 'Output x', color: '#e74c3c',  note: '768-dim richer vector — passed to next block (or lm_head if last)' },
+  ];
+  steps.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; align-items:center; gap:12px;';
+    row.innerHTML = `
+      <div style="background:${s.color}; min-width:220px; padding:8px 14px; border-radius:8px; font-size:0.78rem; font-weight:700; color:#0d0d1a;">${s.label}</div>
+      <div style="font-size:0.75rem; color:#aaa; line-height:1.4;">${s.note}</div>`;
+    flow.appendChild(row);
+    if (i < steps.length - 1) {
+      const arr = document.createElement('div');
+      arr.style.cssText = 'font-size:1rem; color:#555; padding-left:10px;';
+      arr.textContent = '↓';
+      flow.appendChild(arr);
+    }
+  });
+
+  // 12 blocks row
+  const blocksRow = document.getElementById('s11-blocks-row');
+  for (let i = 0; i < 12; i++) {
+    const frac = i / 11;
+    const r = Math.round(52  + frac * 203);
+    const g = Math.round(152 - frac * 32);
+    const b = Math.round(219 - frac * 185);
+    const col = `rgb(${r},${g},${b})`;
+    const box = document.createElement('div');
+    box.style.cssText = `background:${col}; border-radius:6px; padding:6px 8px; font-size:0.68rem; font-weight:700; color:#0d0d1a; text-align:center; cursor:default;`;
+    box.innerHTML = `Block ${i+1}<br><span style="font-weight:400; font-size:0.6rem;">attn+mlp</span>`;
+    box.title = `Block ${i+1}: CausalSelfAttention + MLP + 2× residual`;
+    blocksRow.appendChild(box);
+  }
+
+  // Logits bar chart for "on" vs "in" etc
+  const logitsBars = document.getElementById('s11-logits-bars');
+  const candidates = [
+    { token: '"on"',    logit: 9.2, prob: 38, color: '#2ecc71',  note: 'most common after "sat" in training data' },
+    { token: '"in"',    logit: 7.8, prob: 21, color: '#3498db',  note: 'plausible — "sat in a chair"' },
+    { token: '"down"',  logit: 7.1, prob: 14, color: '#9b59b6',  note: '"sat down" is common' },
+    { token: '"up"',    logit: 6.4, prob:  9, color: '#e67e22',  note: '"sat up straight"' },
+    { token: '"there"', logit: 5.8, prob:  5, color: '#607d8b',  note: '"sat there"' },
+    { token: 'others',  logit: '...', prob: 13, color: '#2a2a4a', note: '50,252 other tokens share remaining 13%' },
+  ];
+  const maxLogit = 9.2;
+  candidates.forEach(c => {
+    const barW = typeof c.logit === 'number' ? Math.round((c.logit / maxLogit) * 340) : 40;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; align-items:center; gap:10px;';
+    row.innerHTML = `
+      <div style="min-width:64px; font-size:0.75rem; font-weight:700; color:${c.color}; text-align:right;">${c.token}</div>
+      <div style="background:${c.color}; height:22px; width:${barW}px; border-radius:4px; transition:width 0.4s; flex-shrink:0;"></div>
+      <div style="font-size:0.72rem; color:#888;">logit ${c.logit} &nbsp;|&nbsp; <strong style="color:${c.color};">${c.prob}%</strong> &nbsp;— ${c.note}</div>`;
+    logitsBars.appendChild(row);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  STEP 12 — Training Loop
+// ─────────────────────────────────────────────
+function buildStep12() {
+  const cycleEl = document.getElementById('s12-cycle');
+  const phases = [
+    { label: '① get_batch()',        color: '#4fc3f7', note: 'Sample random chunk of training data\n[B, T] tokens → GPU' },
+    { label: '② Forward Pass',       color: '#2ecc71', note: 'Embeddings → 12 Blocks\n→ lm_head → logits [B,T,vocab]' },
+    { label: '③ Loss (cross-entropy)',color: '#e74c3c', note: 'Compare logits to targets\n→ single loss number' },
+    { label: '④ loss.backward()',     color: '#a5d6a7', note: 'Compute gradient for\nevery one of 117M weights' },
+    { label: '⑤ clip_grad_norm_()',   color: '#ff9800', note: 'Cap gradient magnitude\nto prevent explosions' },
+    { label: '⑥ optimizer.step()',    color: '#ffcc80', note: 'AdamW: nudge every weight\nby -lr × gradient' },
+    { label: '⑦ zero_grad()',         color: '#9b59b6', note: 'Clear all gradients\nready for next step' },
+    { label: '⑧ Repeat →',           color: '#607d8b', note: 'Back to ① for next\ntraining iteration' },
+  ];
+
+  phases.forEach((p, i) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:4px; cursor:default;';
+    box.innerHTML = `
+      <div style="background:${p.color}; padding:10px 14px; border-radius:10px; font-size:0.76rem; font-weight:700; color:#0d0d1a; text-align:center; min-width:130px; max-width:150px; line-height:1.3;">${p.label}</div>
+      <div style="font-size:0.66rem; color:#888; text-align:center; max-width:150px; line-height:1.4; white-space:pre-line;">${p.note}</div>`;
+    box.title = p.note;
+    cycleEl.appendChild(box);
+
+    if (i < phases.length - 1) {
+      const arrow = document.createElement('div');
+      arrow.style.cssText = 'font-size:1.4rem; color:#444; padding:0 4px; align-self:flex-start; margin-top:10px;';
+      arrow.textContent = '→';
+      cycleEl.appendChild(arrow);
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+//  HIGHLIGHT ROW/COL
+// ─────────────────────────────────────────────
+let activeHighlight = { tableId: null, r: -1, c: -1 };
+
+function highlightRowCol(tableEl, r, c) {
+  // Toggle off if same cell
+  if (activeHighlight.tableId === tableEl.id &&
+      activeHighlight.r === r && activeHighlight.c === c) {
+    clearHighlight(tableEl);
+    activeHighlight = { tableId: null, r: -1, c: -1 };
+    return;
+  }
+  clearHighlight(tableEl);
+  activeHighlight = { tableId: tableEl.id, r, c };
+
+  // Highlight row
+  const rowEl = document.getElementById(`${tableEl.id}-row${r}`);
+  if (rowEl) rowEl.classList.add('row-hl');
+
+  // Highlight column cells
+  const rows = tableEl.querySelectorAll('tbody tr');
+  rows.forEach(tr => {
+    const cells = tr.querySelectorAll('td');
+    // cells[0] is row label, cells[c+1] is data cell
+    if (cells[c + 1]) cells[c + 1].classList.add('col-hl');
+  });
+}
+
+function clearHighlight(tableEl) {
+  tableEl.querySelectorAll('.row-hl').forEach(el => el.classList.remove('row-hl'));
+  tableEl.querySelectorAll('.col-hl').forEach(el => el.classList.remove('col-hl'));
+}
+
+// ─────────────────────────────────────────────
+//  TOOLTIP
+// ─────────────────────────────────────────────
+const tooltipEl = document.getElementById('tooltip');
+
+function showTooltip(e, text) {
+  tooltipEl.textContent = text;
+  tooltipEl.classList.add('show');
+  moveTooltip(e);
+}
+function moveTooltip(e) {
+  const x = e.clientX + 14;
+  const y = e.clientY - 10;
+  tooltipEl.style.left = x + 'px';
+  tooltipEl.style.top  = y + 'px';
+}
+function hideTooltip() {
+  tooltipEl.classList.remove('show');
+}
+document.addEventListener('mousemove', e => {
+  if (tooltipEl.classList.contains('show')) moveTooltip(e);
+});
+
+// ─────────────────────────────────────────────
+//  NAVIGATION
+// ─────────────────────────────────────────────
+function goToStep(idx) {
+  if (showAll) return;
+  currentStep = Math.max(0, Math.min(TOTAL_STEPS - 1, idx));
+  renderStep();
+}
+
+function nextStep() {
+  if (currentStep < TOTAL_STEPS - 1) {
+    currentStep++;
+    renderStep();
+  }
+}
+
+function prevStep() {
+  if (currentStep > 0) {
+    currentStep--;
+    renderStep();
+  }
+}
+
+function renderStep() {
+  // Hide all
+  document.querySelectorAll('.step-card').forEach(el => {
+    el.classList.remove('visible', 'show-all');
+  });
+  // Show current
+  const card = document.getElementById(`step-${currentStep}`);
+  card.classList.add('visible');
+
+  // Update label
+  document.getElementById('progress-label').textContent = `Step ${currentStep + 1} of ${TOTAL_STEPS}`;
+
+  // Update buttons
+  document.getElementById('btn-prev').disabled = (currentStep === 0);
+  document.getElementById('btn-next').disabled = (currentStep === TOTAL_STEPS - 1);
+
+  // Update progress bar
+  for (let i = 0; i < TOTAL_STEPS; i++) {
+    const seg = document.getElementById(`pb${i}`);
+    seg.classList.remove('active', 'done');
+    if (i === currentStep) seg.classList.add('active');
+    else if (i < currentStep) seg.classList.add('done');
+  }
+
+  document.getElementById('show-all-note').classList.remove('visible');
+}
+
+function toggleAll() {
+  showAll = !showAll;
+  const btn = document.getElementById('btn-all');
+  const note = document.getElementById('show-all-note');
+
+  if (showAll) {
+    btn.textContent = 'Step Mode';
+    btn.style.borderColor = '#ffcc80';
+    btn.style.color = '#ffcc80';
+    note.classList.add('visible');
+    document.querySelectorAll('.step-card').forEach(el => {
+      el.classList.remove('visible');
+      el.classList.add('show-all');
+    });
+    document.getElementById('btn-prev').disabled = true;
+    document.getElementById('btn-next').disabled = true;
+    document.getElementById('progress-label').textContent = 'All steps';
+    for (let i = 0; i < TOTAL_STEPS; i++) {
+      const seg = document.getElementById(`pb${i}`);
+      seg.classList.remove('active');
+      seg.classList.add('done');
+    }
+  } else {
+    btn.textContent = 'Show All Steps';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    note.classList.remove('visible');
+    renderStep();
+  }
+}
+
+// ─────────────────────────────────────────────
+//  BOOT
+// ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', initAll);
+</script>
+</body>
+</html>
